@@ -135,8 +135,9 @@ impl Context {
         let mut used: HashSet<String> = HashSet::new();
         for process in &program.processes {
             for ds in &process.debug_symbols {
-                let problem = if !is_simple_identifier(&ds.symbol) {
-                    Some("is not a plain Verilog identifier")
+                let hierarchical = is_hierarchical_name(&ds.symbol);
+                let problem = if !is_simple_identifier(&ds.symbol) && !hierarchical {
+                    Some("is not a plain Verilog identifier or a.b.c submodule name")
                 } else if ds.symbol == clock || ctx.signals.contains_key(&ds.symbol) {
                     Some("clashes with a MASM name or the clock")
                 } else if !used.insert(ds.symbol.clone()) {
@@ -149,6 +150,13 @@ impl Context {
                         "debug symbol `{}` (for `{}`) {p}; no alias printed",
                         ds.symbol, ds.signal
                     )),
+                    // `slow.value` (a wire of submodule instance `slow`, flattened by
+                    // the frontend) is printed as the escaped identifier `\slow.value`.
+                    // Yosys names it exactly like the flattened gold wire, so EQY can
+                    // match it. The ` = ` printed after it ends the escaped identifier.
+                    None if hierarchical => ctx
+                        .aliases
+                        .push((format!("\\{}", ds.symbol), ds.signal.clone())),
                     None => ctx.aliases.push((ds.symbol.clone(), ds.signal.clone())),
                 }
             }
@@ -289,6 +297,17 @@ fn is_simple_identifier(name: &str) -> bool {
     matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
         && !KEYWORDS.contains(&name)
+}
+
+/// `inst.sub.wire`: two or more plain identifiers joined by dots, the name a wire of a
+/// submodule gets when the design is flattened.
+fn is_hierarchical_name(name: &str) -> bool {
+    name.contains('.')
+        && name.split('.').all(|part| {
+            let mut chars = part.chars();
+            matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
+                && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+        })
 }
 
 fn operands(instr: &Instruction) -> Vec<&String> {

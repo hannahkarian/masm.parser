@@ -205,7 +205,7 @@ fn annotations_only_apply_to_the_next_def() {
 
 #[test]
 fn bad_debug_symbols_are_skipped_with_a_warning() {
-    let body = "@DEBUGSYMBOL [ symbol = \"top.sub\" ]\n.wire a 1\n\
+    let body = "@DEBUGSYMBOL [ symbol = \"top.9sub\" ]\n.wire a 1\n\
                 @DEBUGSYMBOL [ symbol = \"b\" ]\n.wire b 1\n\
                 @DEBUGSYMBOL [ symbol = \"reg\" ]\n.wire c 1\n\
                 @DEBUGSYMBOL [ symbol = \"x\" ]\n.wire d 1\n\
@@ -214,6 +214,13 @@ fn bad_debug_symbols_are_skipped_with_a_warning() {
     let (v, warnings) = generate(&prog(body)).unwrap();
     assert_eq!(v.matches("(* keep *)").count(), 1, "{v}"); // only the first `x`
     assert_eq!(warnings.len(), 4, "{warnings:?}");
+}
+
+#[test]
+fn submodule_debug_symbol_becomes_an_escaped_identifier() {
+    // The frontend flattens the design; a wire of instance `slow` is called `slow.value`.
+    let v = verilog_of("@DEBUGSYMBOL [ symbol = \"slow.value\" ]\n.wire a 4\n.wire b 4\nMOV a, b;");
+    assert!(v.contains("(* keep *) wire [3:0] \\slow.value = a;"), "{v}");
 }
 
 #[test]

@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # hana-manticore (the frontend runner) is a git submodule and a workspace member
+          submodules: true
       - run: cargo test
       # The *_generated.sv files are what EQY checks, so they must never be stale or hand-edited.
       - name: generated files are up to date

@@ -1,0 +1,3 @@
+[submodule "hana-manticore"]
+	path = hana-manticore
+	url = https://github.com/hannahkarian/hana-manticore.git

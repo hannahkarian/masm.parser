@@ -27,6 +27,35 @@ stepper.sv ◄────────── EQY (stepper.eqy) ─────�
 
 ## Running it
 
+### Everything in one command: `verify`
+
+Give it the Verilog design (one or more files); it does the whole roundtrip:
+
+```sh
+git submodule update --init          # once, after cloning: fetches hana-manticore
+cargo run -- verify designs/alu/alu.sv
+cargo run -- verify top.sv counter.sv --out build/my_design
+```
+
+| Step | Done by | Writes (in `--out`, default `build/verify/<first file>/`) |
+|------|---------|------------------------|
+| 1. Verilog → MASM | `hana-manticore` (submodule) runs `v2masmyosys` | `main.masm` |
+| 2. Find the top module and its clock input | a Yosys query (`select -write A:top/i:*`) | `design_ports.txt` |
+| 3. MASM → Verilog | this crate, module and clock named like the original | `main_generated.sv` |
+| 4. EQY, original vs generated: must PASS with at least 1 partition | `eqy` | `main.eqy`, `eqy.log` |
+| 5. EQY on a copy with every register update inverted: must FAIL | `eqy` | `main_mutant.sv`, `mutant.eqy`, `mutant_eqy.log` |
+
+It ends with `RESULT: PASS` (exit code 0) or `RESULT: NOT VERIFIED` and the reasons.
+Step 5 is the automatic version of the broken copies in `scripts/eqy_check.sh`: if a
+design whose registers are all wrong also passes, EQY is not comparing anything.
+`--no-mutant` skips it.
+
+The frontend is found the same way as in hana-manticore: `$MANTICORE_YOSYS_FRONTEND`,
+or `v2masmyosys` on the `PATH`. `eqy` must be on the `PATH`. Rules for the design:
+see "Writing a new test design" below and the Limitations.
+
+### Step by step
+
 **1. Verilog → MASM** with the Manticore Yosys fork (`v2masmyosys`, built from
 [manticore-frontend](https://github.com/ManticoreRTL/manticore-frontend)). The passes run
 in this order: `read_verilog -sv -masm`, `hierarchy`, `proc`, the `opt`/`memory_*`
@@ -95,7 +124,9 @@ does, in the partition you would expect.
 
 | File | What it does |
 |------|--------------|
-| `src/main.rs` | Entry point: read the file, parse, check, write the Verilog file. |
+| `src/main.rs` | Entry point: `masm_parser <file.masm>` (parse, check, write Verilog) or `masm_parser verify ...`. |
+| `src/pipeline.rs` | `verify`: frontend, top/clock query, generator, EQY config, EQY run and broken-copy check. |
+| `hana-manticore/` | Git submodule ([hana-manticore](https://github.com/hannahkarian/hana-manticore)), a workspace member: runs the Manticore frontend (Verilog → `main.masm`). |
 | `src/tests.rs` | Unit tests (`cargo test`). |
 | `src/masm.lalrpop` | The grammar. LALRPOP turns it into a Rust parser at build time. |
 | `src/ast.rs` | The data types a parsed program is stored in, plus `build_program`. |
@@ -254,7 +285,13 @@ clock edge. That is why `always @(*) if (ys_w20) $finish;` behaves like the orig
   `` `ifndef SYNTHESIS ``. `alu.sv` uses `` `ifndef EQY `` instead (see `alu.eqy`).
   The committed `stepper.sv` has the `SYNTHESIS` guard, which was added after
   `stepper.masm` was made; it cannot be given to the frontend as it is.
-- One clock, named `clock`; module name is `Main`.
+- `masm_parser <file.masm>` always writes a module `Main` with clock `clock`. `verify`
+  uses the names of the original design instead.
+- `verify` reads the original design with `-DEQY` (like `alu.eqy`), so `$finish`
+  must be guarded with `` `ifndef EQY ``. `stepper.sv` (see above) does not work with
+  `verify`; the other three designs do.
+- Signals inside submodules are matched by their flattened name (`slow.value`), which
+  the generator prints as the escaped identifier `\slow.value`.
 
 ### `$finish` and EQY
 
