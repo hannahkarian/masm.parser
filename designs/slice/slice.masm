@@ -1,0 +1,251 @@
+.prog:
+.proc main:
+// wires
+	@DEBUGSYMBOL [ symbol = "a" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:14.15-14.16" ]
+// \a
+	.wire ys_w0 8
+	.wire  ys_w1 8
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+// $0\a[7:0]
+	.wire ys_w2 8
+	@DEBUGSYMBOL [ symbol = "b" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:15.15-15.16" ]
+// \b
+	.wire ys_w3 4
+	.wire  ys_w4 4
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+// $0\b[3:0]
+	.wire ys_w5 4
+	.wire  ys_w6 4
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+// $0\sum[3:0]
+	.wire ys_w7 4
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.13-37.63" ]
+// $eq$designs/slice/slice.sv:37$10_Y
+	.wire ys_w8 1
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.14-37.53" ]
+// $xor$designs/slice/slice.sv:37$9_Y
+	.wire ys_w9 8
+	.wire  ys_w10 8
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.75-37.86" ]
+// $eq$designs/slice/slice.sv:37$12_Y
+	.wire ys_w11 1
+	@DEBUGSYMBOL [ symbol = "mid" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:18.15-18.18" ]
+// \mid
+	.wire ys_w12 3
+	.wire  ys_w13 1
+	.wire  ys_w14 1
+	.wire  ys_w15 1
+	.wire  ys_w16 1
+	@DEBUGSYMBOL [ symbol = "bit2" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:19.9-19.13" ]
+// \bit2
+	.wire ys_w17 1
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.13-37.71" ]
+// $logic_and$designs/slice/slice.sv:37$11_Y
+	.wire ys_w18 1
+	.wire  ys_w19 1
+	.wire  ys_w20 1
+	.wire  ys_w21 1
+	.wire  ys_w22 1
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.13-37.86" ]
+// $logic_and$designs/slice/slice.sv:37$13_Y
+	.wire ys_w23 1
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	@DEBUGSYMBOL [ symbol = "high" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:17.15-17.19" ]
+// \high
+	.wire ys_w33 4
+	.wire  ys_w34 4
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	.wire  ys_w38 3
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	.wire  ys_w42 1
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	@DEBUGSYMBOL [ symbol = "rotr" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:20.15-20.19" ]
+// \rotr
+	.wire ys_w46 8
+	.wire  ys_w47 6
+	.wire  ys_w48 8
+	.wire  ys_w49 8
+	.wire  ys_w50 2
+	.wire  ys_w51 8
+	.wire  ys_w52 8
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	@DEBUGSYMBOL [ symbol = "rot" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:21.15-21.18" ]
+// \rot
+	.wire ys_w56 8
+	.wire  ys_w57 1
+	.wire  ys_w58 8
+	.wire  ys_w59 8
+	.wire  ys_w60 7
+	.wire  ys_w61 8
+	.wire  ys_w62 8
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	@DEBUGSYMBOL [ symbol = "mix" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:22.15-22.18" ]
+// \mix
+	.wire ys_w66 6
+	.wire  ys_w67 4
+	.wire  ys_w68 6
+	.wire  ys_w69 6
+	.wire  ys_w70 2
+	.wire  ys_w71 6
+	.wire  ys_w72 6
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	@DEBUGSYMBOL [ symbol = "sum" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:23.15-23.18" ]
+// \sum
+	.wire ys_w76 4
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+	@SOURCEINFO [ file = "designs/slice/slice.sv:38.13-38.20" ]
+// $manticore_task$designs/slice/slice.sv:38$EN$1
+	.wire ys_w80 1
+	@SOURCEINFO [ file = "designs/slice/slice.sv:25.5-40.8" ]
+// $0$manticore_task$designs/slice/slice.sv:38$EN$1[0:0]$3
+	.wire ys_w81 1
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.14-37.24" ]
+// $xor$designs/slice/slice.sv:37$7_Y
+	.wire ys_w82 8
+	.wire  ys_w83 8
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.14-37.39" ]
+// $xor$designs/slice/slice.sv:37$8_Y
+	.wire ys_w84 8
+	.wire  ys_w85 8
+	.wire  ys_w86 8
+	.wire  ys_w87 8
+	.wire  ys_w88 8
+
+// states
+	.reg ys_r24 8 .input ys_i25 0b00000011 .output ys_o26
+	.reg ys_r27 4 .input ys_i28 0b0101 .output ys_o29
+	.reg ys_r30 4 .input ys_i31 0b0000 .output ys_o32
+	.reg ys_r35 3 .input ys_i36 0b000 .output ys_o37
+	.reg ys_r39 1 .input ys_i40 0b0 .output ys_o41
+	.reg ys_r43 8 .input ys_i44 0b00000000 .output ys_o45
+	.reg ys_r53 8 .input ys_i54 0b00000000 .output ys_o55
+	.reg ys_r63 6 .input ys_i64 0b000000 .output ys_o65
+	.reg ys_r73 4 .input ys_i74 0b0000 .output ys_o75
+	.reg ys_r77 1 .input ys_i78 0b0 .output ys_o79
+
+// memories
+// constants
+	.const ys_c0 3 0b111
+	.const ys_c1 2 0b11
+	.const ys_c2 7 0b1011010
+	.const ys_c3 3 0b101
+	.const ys_c4 1 0b0
+	.const ys_c5 1 0b1
+	.const ys_c6 32 0b00000000000000000000000000000110
+	.const ys_c7 32 0b00000000000000000000000000000001
+	.const ys_c8 32 0b00000000000000000000000000000100
+
+// instructions
+// $add$designs/slice/slice.sv:26$4 : $add
+	PADZERO ys_w1, ys_c0, 8;
+	ADD ys_w2, ys_w0, ys_w1;
+// $add$designs/slice/slice.sv:27$5 : $add
+	PADZERO ys_w4, ys_c1, 4;
+	ADD ys_w5, ys_w3, ys_w4;
+// $add$designs/slice/slice.sv:35$6 : $add
+	SLICE ys_w6, ys_w0, 0, 4;
+	ADD ys_w7, ys_w6, ys_w3;
+// $eq$designs/slice/slice.sv:37$10 : $eq
+	PADZERO ys_w10, ys_c2, 8;
+	SEQ ys_w8, ys_w9, ys_w10;
+// $eq$designs/slice/slice.sv:37$12 : $eq
+	SEQ ys_w11, ys_w12, ys_c3;
+// $logic_and$designs/slice/slice.sv:37$11 : $logic_and
+	SEQ ys_w13, ys_w8, ys_c4;
+	SEQ ys_w14, ys_w17, ys_c4;
+	XOR ys_w15, ys_w13, ys_c5;
+	XOR ys_w16, ys_w14, ys_c5;
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.13-37.71" ]
+	AND ys_w18, ys_w15, ys_w16;
+// $logic_and$designs/slice/slice.sv:37$13 : $logic_and
+	SEQ ys_w19, ys_w18, ys_c4;
+	SEQ ys_w20, ys_w11, ys_c4;
+	XOR ys_w21, ys_w19, ys_c5;
+	XOR ys_w22, ys_w20, ys_c5;
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.13-37.86" ]
+	AND ys_w23, ys_w21, ys_w22;
+// $manticore$designs/slice/slice.sv:38$14 : $manticore
+// $procdff$28 : $dff
+	MOV ys_w0, ys_i25;
+	MOV ys_o26, ys_w2;
+// $procdff$29 : $dff
+	MOV ys_w3, ys_i28;
+	MOV ys_o29, ys_w5;
+// $procdff$30 : $dff
+	MOV ys_w33, ys_i31;
+	SLICE ys_w34, ys_w0, 4, 4;
+	MOV ys_o32, ys_w34;
+// $procdff$31 : $dff
+	MOV ys_w12, ys_i36;
+	SLICE ys_w38, ys_w0, 3, 3;
+	MOV ys_o37, ys_w38;
+// $procdff$32 : $dff
+	MOV ys_w17, ys_i40;
+	SLICE ys_w42, ys_w0, 2, 1;
+	MOV ys_o41, ys_w42;
+// $procdff$33 : $dff
+	MOV ys_w46, ys_i44;
+	SLICE ys_w47, ys_w0, 2, 6;
+// Concat gen { \a [1:0] \a [7:2] }
+	PADZERO ys_w48, ys_w47, 8;
+	SLICE ys_w50, ys_w0, 0, 2;
+	PADZERO ys_w49, ys_w50, 8;
+	SLL ys_w51, ys_w49, ys_c6;
+	OR ys_w52, ys_w51, ys_w48;
+	MOV ys_o45, ys_w52;
+// $procdff$34 : $dff
+	MOV ys_w56, ys_i54;
+	SLICE ys_w57, ys_w0, 7, 1;
+// Concat gen { \a [6:0] \a [7] }
+	PADZERO ys_w58, ys_w57, 8;
+	SLICE ys_w60, ys_w0, 0, 7;
+	PADZERO ys_w59, ys_w60, 8;
+	SLL ys_w61, ys_w59, ys_c7;
+	OR ys_w62, ys_w61, ys_w58;
+	MOV ys_o55, ys_w62;
+// $procdff$35 : $dff
+	MOV ys_w66, ys_i64;
+	SLICE ys_w67, ys_w0, 3, 4;
+// Concat gen { \b [2:1] \a [6:3] }
+	PADZERO ys_w68, ys_w67, 6;
+	SLICE ys_w70, ys_w3, 1, 2;
+	PADZERO ys_w69, ys_w70, 6;
+	SLL ys_w71, ys_w69, ys_c8;
+	OR ys_w72, ys_w71, ys_w68;
+	MOV ys_o65, ys_w72;
+// $procdff$36 : $dff
+	MOV ys_w76, ys_i74;
+	MOV ys_o75, ys_w7;
+// $procdff$37 : $dff
+	MOV ys_w80, ys_i78;
+	MOV ys_o79, ys_w81;
+// $procmux$26 : $mux
+	@SOURCEINFO [ file = "designs/slice/slice.sv:37.13-37.86|designs/slice/slice.sv:37.9-38.21" ]
+	MUX ys_w81, ys_w23, ys_c4, ys_c5;
+// $xor$designs/slice/slice.sv:37$7 : $xor
+	XOR ys_w82, ys_w46, ys_w56;
+// $xor$designs/slice/slice.sv:37$8 : $xor
+	PADZERO ys_w83, ys_w66, 8;
+	XOR ys_w84, ys_w82, ys_w83;
+// $xor$designs/slice/slice.sv:37$9 : $xor
+// Concat gen { \high \sum }
+	PADZERO ys_w85, ys_w76, 8;
+	PADZERO ys_w86, ys_w33, 8;
+	SLL ys_w87, ys_w86, ys_c8;
+	OR ys_w88, ys_w87, ys_w85;
+	XOR ys_w9, ys_w84, ys_w88;
+// $manticore$designs/slice/slice.sv:38$14 : $manticore
+	@SOURCEINFO [ file = "designs/slice/slice.sv:38.13-38.20" ]
+	(0) FINISH ys_w80;
+

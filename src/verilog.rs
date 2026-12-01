@@ -94,6 +94,9 @@ impl Context {
                         errors.push(format!("`{name}` is used but never declared"));
                     }
                 }
+                if let Instruction::Slice { length: 0, .. } = instr {
+                    errors.push(format!("SLICE of length 0 has no bits: {instr:?}"));
+                }
                 if let Some(rd) = destination(instr) {
                     match ctx.signals.get(rd) {
                         Some((Kind::Wire | Kind::RegNext, _)) => {}
@@ -200,6 +203,19 @@ impl Context {
             Instruction::PadZero { rd, rs, width } if w(rd) != *width || w(rs) > *width => {
                 Some("PADZERO width does not match its operands".to_string())
             }
+            // The frontend slices a chunk of a wire into a new wire of exactly that
+            // width, so the slice always fits inside `rs` and `rd`.
+            Instruction::Slice {
+                rd,
+                rs,
+                offset,
+                length,
+            } if w(rd) != *length || offset.saturating_add(*length) > w(rs) => Some(format!(
+                "SLICE of {length} bits at offset {offset} does not fit a {}-bit source \
+                 and {}-bit result",
+                w(rs),
+                w(rd)
+            )),
             Instruction::Finish { cond, .. } if w(cond) != 1 => {
                 Some("FINISH condition is not 1 bit".to_string())
             }
@@ -312,7 +328,9 @@ fn is_hierarchical_name(name: &str) -> bool {
 
 fn operands(instr: &Instruction) -> Vec<&String> {
     match instr {
-        Instruction::Mov { rd, rs } | Instruction::PadZero { rd, rs, .. } => vec![rd, rs],
+        Instruction::Mov { rd, rs }
+        | Instruction::PadZero { rd, rs, .. }
+        | Instruction::Slice { rd, rs, .. } => vec![rd, rs],
         Instruction::Binary { rd, rs1, rs2, .. } => vec![rd, rs1, rs2],
         Instruction::Mux {
             rd,
@@ -329,7 +347,8 @@ fn destination(instr: &Instruction) -> Option<&str> {
         Instruction::Mov { rd, .. }
         | Instruction::Binary { rd, .. }
         | Instruction::Mux { rd, .. }
-        | Instruction::PadZero { rd, .. } => Some(rd),
+        | Instruction::PadZero { rd, .. }
+        | Instruction::Slice { rd, .. } => Some(rd),
         Instruction::Finish { .. } => None,
     }
 }
@@ -446,6 +465,29 @@ fn zero_extend<'a>(rs: &'a str, from: u32, to: u32) -> Doc<'a> {
     }
 }
 
+/// `rs[hi:lo]`, `rs[i]` or just `rs`: the bits `offset .. offset+length-1` of an
+/// `rs_width`-bit signal.
+///
+/// The interpreter computes `(rs >> offset) & mask`, so bits above the top of `rs`
+/// read as 0. In Verilog they would read as `x`, so the select is cut at the top
+/// bit; the `assign` then zero-extends the rest. (Only reachable after a SLICE
+/// width warning; the frontend's slices always fit.)
+fn slice(rs: &str, rs_width: u32, offset: u32, length: u32) -> Doc<'_> {
+    let lo = offset;
+    let hi = offset.saturating_add(length).min(rs_width) - 1;
+    if lo >= rs_width {
+        // nothing of `rs` is left: all zeros
+        RcDoc::text(format!("{length}'b0"))
+    } else if lo == 0 && hi == rs_width - 1 {
+        // the whole signal; also avoids a bit-select on a 1-bit (scalar) wire
+        RcDoc::text(rs)
+    } else if lo == hi {
+        RcDoc::text(rs).append(format!("[{lo}]"))
+    } else {
+        RcDoc::text(rs).append(format!("[{hi}:{lo}]"))
+    }
+}
+
 /// A `// title` line followed by the items, or nothing if there are no items.
 fn section<'a>(title: &str, items: Vec<Doc<'a>>) -> Option<Doc<'a>> {
     if items.is_empty() {
@@ -511,6 +553,12 @@ pub fn pp_instruction<'a>(instr: &'a Instruction, ctx: &Context) -> Doc<'a> {
         Instruction::PadZero { rd, rs, width } => {
             assign(rd, zero_extend(rs, ctx.width(rs), *width))
         }
+        Instruction::Slice {
+            rd,
+            rs,
+            offset,
+            length,
+        } => assign(rd, slice(rs, ctx.width(rs), *offset, *length)),
         Instruction::Finish { order, cond } => RcDoc::text("always @(*) if (")
             .append(cond.as_str())
             .append(format!(") $finish; // ({order}) FINISH")),

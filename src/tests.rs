@@ -37,6 +37,62 @@ fn padzero_adds_the_right_number_of_zeros() {
 }
 
 #[test]
+fn slice_selects_bits_from_offset_up() {
+    // SLICE rd, rs, offset, length  ==  rd = rs[offset +: length]
+    let v = verilog_of(
+        ".wire s 8\n.wire mid 3\n.wire bit 1\n.wire top 1\n\
+         SLICE mid, s, 2, 3;\nSLICE bit, s, 0, 1;\nSLICE top, s, 7, 1;",
+    );
+    assert!(v.contains("assign mid = s[4:2];"), "{v}");
+    assert!(v.contains("assign bit = s[0];"), "{v}");
+    assert!(v.contains("assign top = s[7];"), "{v}");
+}
+
+#[test]
+fn slice_of_a_whole_signal_has_no_bit_select() {
+    // `[0]` on a 1-bit (scalar) wire would not be valid Verilog
+    let v = verilog_of(
+        ".wire a 1\n.wire b 1\n.wire c 4\n.wire d 4\nSLICE b, a, 0, 1;\nSLICE d, c, 0, 4;",
+    );
+    assert!(v.contains("assign b = a;"), "{v}");
+    assert!(v.contains("assign d = c;"), "{v}");
+}
+
+#[test]
+fn slice_past_the_top_warns_and_reads_zeros() {
+    // The interpreter does (rs >> offset) & mask, so missing bits are 0, not x.
+    let (v, w) = generate(&prog(
+        ".wire s 4\n.wire a 3\n.wire b 2\nSLICE a, s, 2, 3;\nSLICE b, s, 4, 2;",
+    ))
+    .unwrap();
+    assert!(v.contains("assign a = s[3:2];"), "{v}");
+    assert!(v.contains("assign b = 2'b0;"), "{v}");
+    assert_eq!(
+        w.iter().filter(|m| m.contains("SLICE of")).count(),
+        2,
+        "{w:?}"
+    );
+}
+
+#[test]
+fn slice_result_width_must_match_its_length() {
+    let (_, w) = generate(&prog(".wire s 8\n.wire d 4\nSLICE d, s, 0, 3;")).unwrap();
+    assert!(w.iter().any(|m| m.contains("SLICE of 3 bits")), "{w:?}");
+}
+
+#[test]
+fn slice_of_length_0_is_an_error() {
+    let e = errors(".wire s 8\n.wire d 1\nSLICE d, s, 0, 0;");
+    assert!(e.iter().any(|m| m.contains("length 0")), "{e:?}");
+}
+
+#[test]
+fn slice_needs_offset_and_length() {
+    let e = generate(&prog(".wire s 8\n.wire d 1\nSLICE d, s, 3;")).expect_err("parse error");
+    assert!(e[0].contains("Unrecognized token"), "{e:?}");
+}
+
+#[test]
 fn add_and_seq() {
     let v = verilog_of(".wire a 4\n.wire b 4\n.wire s 4\n.wire e 1\nADD s, a, b;\nSEQ e, a, b;");
     assert!(v.contains("assign s = a + b;"), "{v}");

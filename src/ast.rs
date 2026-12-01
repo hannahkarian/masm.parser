@@ -126,6 +126,16 @@ pub enum Instruction {
     },
     /// `PADZERO rd, rs, width;` — `rs` zero-extended to `width` bits
     PadZero { rd: String, rs: String, width: u32 },
+    /// `SLICE rd, rs, offset, length;` — `length` bits of `rs`, starting at bit
+    /// `offset` (Verilog `rs[offset +: length]`). The frontend writes it for a
+    /// bit-select or part-select; the Scala interpreter computes
+    /// `(rs >> offset) & ((1 << length) - 1)`.
+    Slice {
+        rd: String,
+        rs: String,
+        offset: u32,
+        length: u32,
+    },
     /// `(order) FINISH cond;`
     Finish { order: u32, cond: String },
 }

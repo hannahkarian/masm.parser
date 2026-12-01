@@ -74,6 +74,8 @@ Instruction: Instruction = {
         Instruction::Mux { rd, sel, rfalse, rtrue },
     "PADZERO" <rd:Ident> "," <rs:Ident> "," <width:Width> =>
         Instruction::PadZero { rd, rs, width },
+    "SLICE" <rd:Ident> "," <rs:Ident> "," <offset:Width> "," <length:Width> =>
+        Instruction::Slice { rd, rs, offset, length },
     "(" <order:Width> ")" "FINISH" <cond:Ident> =>
         Instruction::Finish { order, cond },
 };
@@ -106,11 +108,11 @@ Str: String = <s:r#""[^"]*""#> => s[1..s.len() - 1].to_string();
 // The unwraps cannot fail, the regexes only let valid digits through.
 Num: BigUint = {
     <s:r"[0-9]+">         => BigUint::parse_bytes(s.as_bytes(), 10).unwrap(),
-    <s:r"0b[01]+">        => BigUint::parse_bytes(s[2..].as_bytes(), 2).unwrap(),
-    <s:r"0x[0-9a-fA-F]+"> => BigUint::parse_bytes(s[2..].as_bytes(), 16).unwrap(),
+    <s:r"0b[01]+">        => BigUint::parse_bytes(&s.as_bytes()[2..], 2).unwrap(),
+    <s:r"0x[0-9a-fA-F]+"> => BigUint::parse_bytes(&s.as_bytes()[2..], 16).unwrap(),
 };
 
-// A width (or FINISH order).
+// A width (or FINISH order, or SLICE offset).
 Width: u32 = <n:Num> =>? u32::try_from(&n).map_err(|_| ParseError::User {
     error: format!("width `{n}` is too large"),
 });

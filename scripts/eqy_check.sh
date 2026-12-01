@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # EQY check for every test design, with a negative control.
 #
-# For each design in designs/<name>/ (stepper, alu, shift, shift_widths):
+# For each design in designs/<name>/ (stepper, alu, shift, shift_widths, slice):
 #   1. regenerate <name>_generated.sv (the gate file) from <name>.masm
 #   2. EQY on the real design            -> must PASS, with at least one partition
 #   3. EQY on deliberately broken copies -> every one must FAIL
@@ -113,6 +113,16 @@ check_design shift_widths \
     "narrow_srl_becomes_sll|s/ys_w0 >> ys_w6/ys_w0 << ys_w6/" \
     "concat_sll_wrong_amount|s/ys_w61 << ys_c7/ys_w61 << ys_c8/" \
     "mixed_slt_operands_swapped|s/ys_w17 = ys_w3 < ys_w18/ys_w17 = ys_w18 < ys_w3/"
+
+# SLICE: one wrong select per kind of use (part-select of a register, single bit,
+# a slice inside a concatenation, a slice of the other signal, a slice that feeds
+# an ADD). Each changes which bits are read, so EQY must see a different register.
+check_design slice \
+    "part_select_off_by_one|s/ys_w34 = ys_w0\\[7:4\\]/ys_w34 = ys_w0[6:3]/" \
+    "single_bit_wrong_bit|s/ys_w42 = ys_w0\\[2\\]/ys_w42 = ys_w0[1]/" \
+    "concat_slice_shifted|s/ys_w50 = ys_w0\\[1:0\\]/ys_w50 = ys_w0[2:1]/" \
+    "slice_of_other_signal|s/ys_w70 = ys_w3\\[2:1\\]/ys_w70 = ys_w0[2:1]/" \
+    "add_operand_slice_wrong|s/ys_w6 = ys_w0\\[3:0\\]/ys_w6 = ys_w0[4:1]/"
 
 if [ $failures -eq 0 ]; then
     echo "ALL OK: every real design PASSES, every broken design FAILS"

@@ -78,13 +78,13 @@ mismatches are printed as warnings and generation continues.
 cd designs/stepper && eqy -f stepper.eqy   # [gold] = stepper.sv, [gate] = stepper_generated.sv
 ```
 
-The same works for `designs/alu`, `designs/shift` and `designs/shift_widths`.
+The same works for `designs/alu`, `designs/shift`, `designs/shift_widths` and `designs/slice`.
 
 **4. Full check (recommended)** — runs EQY on the real design *and* on broken copies:
 
 ```sh
 cargo test                     # unit tests
-scripts/eqy_check.sh           # EQY on every design: real designs must PASS, 24 broken copies must FAIL
+scripts/eqy_check.sh           # EQY on every design: real designs must PASS, 29 broken copies must FAIL
 scripts/sim_check.sh           # Icarus Verilog: same trace and same $finish time
 ```
 
@@ -117,7 +117,10 @@ replaced by another operation, and SUB with its operands swapped), and of
 `shift_generated.sv` (SLL and SRL swapped, SLT and SLTS with swapped operands, and
 SRA and SLTS without `$signed` or with it on one side only), and of
 `shift_widths_generated.sv` (the mixed-width SRL and SLL with a wrong amount or
-direction, and a mixed-width SLT with swapped operands). Each must FAIL, and it
+direction, and a mixed-width SLT with swapped operands), and of
+`slice_generated.sv` (a part-select or single bit one position off, a slice inside
+a concatenation shifted, a slice of the wrong signal, a wrong slice feeding an
+ADD). Each must FAIL, and it
 does, in the partition you would expect.
 
 ## Files
@@ -150,6 +153,7 @@ The test designs:
 | `alu` | SUB, MUL, AND, OR, XOR |
 | `shift` | SLL, SRL, SRA, SLT, SLTS |
 | `shift_widths` | SLL, SRL, SLT, SLTS on operands of different widths, as the frontend writes them for sign extension, concatenation and narrow results |
+| `slice` | SLICE: part-selects, a single bit, rotations and a concatenation of two signals (built from SLICE, PADZERO, SLL and OR), and a slice used by an ADD |
 
 **Writing a new test design.** The `$finish` condition must read every bit of every
 result. The frontend narrows a register whose upper bits nothing reads and writes
@@ -183,6 +187,7 @@ Every source file is commented line by line.
 | `SLTS rd, a, b` | `assign rd = $signed(a) < $signed(b);` |
 | `MUX rd, sel, f, t` | `assign rd = sel ? t : f;` (note: MASM lists the *false* value first) |
 | `PADZERO rd, rs, 8` | `assign rd = {{N{1'b0}}, rs};` |
+| `SLICE rd, rs, 2, 3` | `assign rd = rs[4:2];` (`length` bits from bit `offset` up; `rs[i]` for one bit, plain `rs` for all of it) |
 | `(0) FINISH c` | `` `ifndef SYNTHESIS `` `always @(*) if (c) $finish;` `` `endif `` |
 | `@DEBUGSYMBOL [ symbol = "x" ]` before a def | `(* keep *) wire x = <that def>;` (skipped with a warning if `x` is not a plain identifier or already used) |
 | other annotations, e.g. `@MEMBLOCK [ block = "mem", width = 8, capacity = 16 ]` | parsed, then ignored (any number of `key = value` pairs, string or integer values; the `[...]` is optional) |
@@ -209,6 +214,13 @@ Scala compiler may reject the MASM or read it differently. The rules come from w
 | SEQ SLT SLTS | `rd` is 1 bit, `rs1` and `rs2` the same width | For SLTS the sign is the top bit of each operand, so the widths must match. |
 | SLL SRL | none | The result is `rs1` shifted, then cut to the width of `rd`. The writer relies on this: it takes the sign bit of an N-bit value with `SRL sign(1 bit), x(N bits), N-1`, and shifts by 32-bit constants. `designs/shift_widths` tests these cases. |
 | SRA | `rd` and `rs1` the same width | The sign is the top bit of `rs1`; `WidthConversionCore` stops with an error otherwise. |
+
+`SLICE rd, rs, offset, length` must have `rd` exactly `length` bits wide and must
+fit inside `rs` (`offset + length <= width of rs`); the writer always slices a chunk
+of a wire into a new wire of that width. Otherwise there is a warning, and bits
+above the top of `rs` are printed as 0, like the interpreter's
+`(rs >> offset) & mask` (a plain Verilog select would give `x`). A length of 0 is
+an error, because it has no Verilog form.
 
 **Signed operations.** Verilog treats every `wire` as unsigned, so SRA and SLTS
 need `$signed`. `>>>` on an unsigned value fills with zeros (it is then just `>>`),
@@ -276,7 +288,7 @@ clock edge. That is why `always @(*) if (ys_w20) $finish;` behaves like the orig
 ## Limitations
 
 - Only the instructions in the table above are supported; anything else
-  (memories, SLICE, PARMUX, `$display`, ...) is a parse error.
+  (memories, PARMUX, `$display`, ...) is a parse error.
 - Annotations are parsed, but only `@DEBUGSYMBOL` is kept.
 - A `.const` value that does not fit in its declared width is an error.
 - The test designs need a `$finish`: without a system call the frontend removes all
