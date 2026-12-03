@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # EQY check for every test design, with a negative control.
 #
-# For each design in designs/<name>/ (stepper, alu, shift, shift_widths, slice):
+# For each design in designs/<name>/ (stepper, alu, shift, shift_widths, slice, parmux):
 #   1. regenerate <name>_generated.sv (the gate file) from <name>.masm
 #   2. EQY on the real design            -> must PASS, with at least one partition
 #   3. EQY on deliberately broken copies -> every one must FAIL
@@ -123,6 +123,17 @@ check_design slice \
     "concat_slice_shifted|s/ys_w50 = ys_w0\\[1:0\\]/ys_w50 = ys_w0[2:1]/" \
     "slice_of_other_signal|s/ys_w70 = ys_w3\\[2:1\\]/ys_w70 = ys_w0[2:1]/" \
     "add_operand_slice_wrong|s/ys_w6 = ys_w0\\[3:0\\]/ys_w6 = ys_w0[4:1]/"
+
+# PARMUX: a choice paired with the wrong condition, a wrong default, a lost case,
+# and two choices swapped. Not here: reversing the order of the cases. The frontend's
+# conditions are one-hot (each is a full compare of the `case` value), so the order
+# cannot change the result and EQY rightly passes it; the unit test
+# `parmux_last_case_is_outermost` pins the order instead.
+check_design parmux \
+    "dec_choices_swapped|s/ys_w39 ? ys_c8 : ys_w38 ? ys_c7/ys_w39 ? ys_c7 : ys_w38 ? ys_c8/" \
+    "out_wrong_default|s/ys_w50 ? ys_w49 : ys_c9;/ys_w50 ? ys_w49 : ys_w0;/" \
+    "out_choices_swapped|s/ys_w52 ? ys_w0 : ys_w51 ? ys_w4/ys_w52 ? ys_w4 : ys_w51 ? ys_w0/" \
+    "state_case_dropped|s/ys_w65 ? ys_w64 : //"
 
 if [ $failures -eq 0 ]; then
     echo "ALL OK: every real design PASSES, every broken design FAILS"

@@ -76,9 +76,15 @@ Instruction: Instruction = {
         Instruction::PadZero { rd, rs, width },
     "SLICE" <rd:Ident> "," <rs:Ident> "," <offset:Width> "," <length:Width> =>
         Instruction::Slice { rd, rs, offset, length },
+    // At least one case, then the default; the number of cases varies.
+    "PARMUX" <rd:Ident> "," <cases:(<ParMuxCase> ",")+> <default:Ident> =>
+        Instruction::ParMux { rd, cases, default },
     "(" <order:Width> ")" "FINISH" <cond:Ident> =>
         Instruction::Finish { order, cond },
 };
+
+// `cond ? choice`
+ParMuxCase: ParMuxCase = <cond:Ident> "?" <choice:Ident> => ParMuxCase { cond, choice };
 
 // The ALU operations, which all look like `OP rd, rs1, rs2`.
 BinaryOp: BinaryOp = {

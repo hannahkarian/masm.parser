@@ -154,6 +154,7 @@ The test designs:
 | `shift` | SLL, SRL, SRA, SLT, SLTS |
 | `shift_widths` | SLL, SRL, SLT, SLTS on operands of different widths, as the frontend writes them for sign extension, concatenation and narrow results |
 | `slice` | SLICE: part-selects, a single bit, rotations and a concatenation of two signals (built from SLICE, PADZERO, SLL and OR), and a slice used by an ADD |
+| `parmux` | PARMUX: three `case` statements (a small state machine, items with several values, a `casez` priority decoder) |
 
 **Writing a new test design.** The `$finish` condition must read every bit of every
 result. The frontend narrows a register whose upper bits nothing reads and writes
@@ -188,6 +189,7 @@ Every source file is commented line by line.
 | `MUX rd, sel, f, t` | `assign rd = sel ? t : f;` (note: MASM lists the *false* value first) |
 | `PADZERO rd, rs, 8` | `assign rd = {{N{1'b0}}, rs};` |
 | `SLICE rd, rs, 2, 3` | `assign rd = rs[4:2];` (`length` bits from bit `offset` up; `rs[i]` for one bit, plain `rs` for all of it) |
+| `PARMUX rd, c1 ? v1, c2 ? v2, d` | `assign rd = c2 ? v2 : c1 ? v1 : d;` (any number of cases, at least one; the *last* case is the outermost, see below) |
 | `(0) FINISH c` | `` `ifndef SYNTHESIS `` `always @(*) if (c) $finish;` `` `endif `` |
 | `@DEBUGSYMBOL [ symbol = "x" ]` before a def | `(* keep *) wire x = <that def>;` (skipped with a warning if `x` is not a plain identifier or already used) |
 | other annotations, e.g. `@MEMBLOCK [ block = "mem", width = 8, capacity = 16 ]` | parsed, then ignored (any number of `key = value` pairs, string or integer values; the `[...]` is optional) |
@@ -221,6 +223,22 @@ of a wire into a new wire of that width. Otherwise there is a warning, and bits
 above the top of `rs` are printed as 0, like the interpreter's
 `(rs >> offset) & mask` (a plain Verilog select would give `x`). A length of 0 is
 an error, because it has no Verilog form.
+
+`PARMUX rd, c1 ? v1, ..., default` needs 1-bit conditions, and `rd`, every choice
+and the default the same width; otherwise there is a warning.
+
+**PARMUX order.** The frontend writes PARMUX for a Yosys `$pmux` cell, which comes
+from a `case` statement. Its conditions are meant to be one-hot (at most one is 1),
+and for the frontend's output they are: each is a full compare of the `case` value,
+even for `casez`. The generator still prints the cases in the one order that is right
+when several conditions are 1: the last case outermost, so the last true condition
+wins. This is the MUX chain the Scala compiler builds from a PARMUX
+(`ParMuxDeconstruction.scala`: the first case wraps the default, each later case
+wraps the previous result), and Yosys' `sat` models `$pmux` the same way (checked
+with `sat -prove` on a `$pmux` with overlapping selects; first-case-outermost fails).
+The Scala interpreter instead stops with an error when two conditions are 1. Note
+that Yosys lists the `case` items in reverse, so the first item of the `case`
+statement is the last case of the PARMUX.
 
 **Signed operations.** Verilog treats every `wire` as unsigned, so SRA and SLTS
 need `$signed`. `>>>` on an unsigned value fills with zeros (it is then just `>>`),
@@ -288,7 +306,10 @@ clock edge. That is why `always @(*) if (ys_w20) $finish;` behaves like the orig
 ## Limitations
 
 - Only the instructions in the table above are supported; anything else
-  (memories, PARMUX, `$display`, ...) is a parse error.
+  (memories, `$display`, STOP, ASSERT, ...) is a parse error.
+- The order of the PARMUX cases cannot be checked with EQY on frontend output, because
+  the conditions there are one-hot, so any order gives the same result. The unit test
+  `parmux_last_case_is_outermost` pins the order instead.
 - Annotations are parsed, but only `@DEBUGSYMBOL` is kept.
 - A `.const` value that does not fit in its declared width is an error.
 - The test designs need a `$finish`: without a system call the frontend removes all
@@ -301,7 +322,7 @@ clock edge. That is why `always @(*) if (ys_w20) $finish;` behaves like the orig
   uses the names of the original design instead.
 - `verify` reads the original design with `-DEQY` (like `alu.eqy`), so `$finish`
   must be guarded with `` `ifndef EQY ``. `stepper.sv` (see above) does not work with
-  `verify`; the other three designs do.
+  `verify`; the other designs do.
 - Signals inside submodules are matched by their flattened name (`slow.value`), which
   the generator prints as the escaped identifier `\slow.value`.
 

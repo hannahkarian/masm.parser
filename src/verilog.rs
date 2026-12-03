@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use num_bigint::BigUint;
 use pretty::RcDoc;
 
-use crate::ast::{BinaryOp, Def, Instruction, Program};
+use crate::ast::{BinaryOp, Def, Instruction, ParMuxCase, Program};
 
 pub type Doc<'a> = RcDoc<'a, ()>;
 
@@ -216,6 +216,14 @@ impl Context {
                 w(rs),
                 w(rd)
             )),
+            Instruction::ParMux { rd, cases, default }
+                if w(rd) != w(default)
+                    || cases
+                        .iter()
+                        .any(|c| w(&c.cond) != 1 || w(&c.choice) != w(rd)) =>
+            {
+                Some("PARMUX needs 1-bit conditions and equal-width choices".to_string())
+            }
             Instruction::Finish { cond, .. } if w(cond) != 1 => {
                 Some("FINISH condition is not 1 bit".to_string())
             }
@@ -338,6 +346,10 @@ fn operands(instr: &Instruction) -> Vec<&String> {
             rfalse,
             rtrue,
         } => vec![rd, sel, rfalse, rtrue],
+        Instruction::ParMux { rd, cases, default } => std::iter::once(rd)
+            .chain(cases.iter().flat_map(|c| [&c.cond, &c.choice]))
+            .chain(std::iter::once(default))
+            .collect(),
         Instruction::Finish { cond, .. } => vec![cond],
     }
 }
@@ -348,7 +360,8 @@ fn destination(instr: &Instruction) -> Option<&str> {
         | Instruction::Binary { rd, .. }
         | Instruction::Mux { rd, .. }
         | Instruction::PadZero { rd, .. }
-        | Instruction::Slice { rd, .. } => Some(rd),
+        | Instruction::Slice { rd, .. }
+        | Instruction::ParMux { rd, .. } => Some(rd),
         Instruction::Finish { .. } => None,
     }
 }
@@ -488,6 +501,26 @@ fn slice(rs: &str, rs_width: u32, offset: u32, length: u32) -> Doc<'_> {
     }
 }
 
+/// `c2 ? v2 : c1 ? v1 : default` for `PARMUX rd, c1 ? v1, c2 ? v2, default`.
+///
+/// The cases are printed in reverse, so the *last* case is the outermost `?:`. That
+/// is the MUX chain the Scala compiler's `ParMuxDeconstruction` builds (the first
+/// case is the innermost MUX, around the default), and also how Yosys' `sat` models
+/// `$pmux`. With one-hot conditions, the normal case, the order makes no
+/// difference; when several conditions are 1, the last one wins in all three.
+/// When the line is too long, each case goes on its own line.
+fn parmux<'a>(cases: &'a [ParMuxCase], default: &'a str) -> Doc<'a> {
+    let arms = cases
+        .iter()
+        .rev()
+        .map(|c| RcDoc::text(format!("{} ? {} :", c.cond, c.choice)));
+    RcDoc::intersperse(
+        arms.chain(std::iter::once(RcDoc::text(default))),
+        RcDoc::line(),
+    )
+    .group()
+}
+
 /// A `// title` line followed by the items, or nothing if there are no items.
 fn section<'a>(title: &str, items: Vec<Doc<'a>>) -> Option<Doc<'a>> {
     if items.is_empty() {
@@ -559,6 +592,7 @@ pub fn pp_instruction<'a>(instr: &'a Instruction, ctx: &Context) -> Doc<'a> {
             offset,
             length,
         } => assign(rd, slice(rs, ctx.width(rs), *offset, *length)),
+        Instruction::ParMux { rd, cases, default } => assign(rd, parmux(cases, default)),
         Instruction::Finish { order, cond } => RcDoc::text("always @(*) if (")
             .append(cond.as_str())
             .append(format!(") $finish; // ({order}) FINISH")),

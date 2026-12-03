@@ -92,6 +92,93 @@ fn slice_needs_offset_and_length() {
     assert!(e[0].contains("Unrecognized token"), "{e:?}");
 }
 
+const PARMUX_DEFS: &str = ".wire c1 1\n.wire c2 1\n.wire c3 1\n\
+                           .wire v1 4\n.wire v2 4\n.wire v3 4\n.wire dflt 4\n.wire d 4\n";
+
+#[test]
+fn parmux_last_case_is_outermost() {
+    // Same MUX chain as ParMuxDeconstruction.scala: the first case wraps the default,
+    // each later case wraps the previous result. So if several conditions are 1,
+    // the last one wins (Yosys' `$pmux` in `sat` does the same).
+    let v = verilog_of(&format!(
+        "{PARMUX_DEFS}PARMUX d, c1 ? v1, c2 ? v2, c3 ? v3, dflt;"
+    ));
+    assert!(
+        v.contains("assign d = c3 ? v3 : c2 ? v2 : c1 ? v1 : dflt;"),
+        "{v}"
+    );
+}
+
+#[test]
+fn parmux_with_one_case_is_a_mux() {
+    let v = verilog_of(&format!("{PARMUX_DEFS}PARMUX d, c1 ? v1, dflt;"));
+    assert!(v.contains("assign d = c1 ? v1 : dflt;"), "{v}");
+}
+
+#[test]
+fn long_parmux_puts_each_case_on_its_own_line() {
+    let defs: String = (0..8)
+        .map(|i| format!(".wire condition_{i} 1\n.wire choice_{i} 4\n"))
+        .collect();
+    let cases: Vec<String> = (0..8)
+        .map(|i| format!("condition_{i} ? choice_{i}"))
+        .collect();
+    let v = verilog_of(&format!(
+        "{defs}.wire dflt 4\n.wire d 4\nPARMUX d, {}, dflt;",
+        cases.join(", ")
+    ));
+    assert!(
+        v.contains("assign d =\n        condition_7 ? choice_7 :\n"),
+        "{v}"
+    );
+    assert!(
+        v.contains("        condition_0 ? choice_0 :\n        dflt;"),
+        "{v}"
+    );
+}
+
+#[test]
+fn parmux_widths_are_checked() {
+    let (_, w) = generate(&prog(&format!(
+        "{PARMUX_DEFS}.wire wide 2\n.wire narrow 2\nPARMUX d, wide ? v1, c2 ? v2, dflt;\n\
+         .wire e 4\nPARMUX e, c1 ? narrow, dflt;"
+    )))
+    .unwrap();
+    assert_eq!(
+        w.iter().filter(|m| m.contains("PARMUX needs")).count(),
+        2,
+        "{w:?}"
+    );
+    let (_, w) = generate(&prog(&format!(
+        "{PARMUX_DEFS}PARMUX d, c1 ? v1, c2 ? v2, dflt;"
+    )))
+    .unwrap();
+    assert!(w.is_empty(), "{w:?}");
+}
+
+#[test]
+fn parmux_operands_must_be_declared_and_rd_driven_once() {
+    let e = errors(&format!("{PARMUX_DEFS}PARMUX d, c1 ? v1, nope ? v2, dflt;"));
+    assert!(e.iter().any(|m| m.contains("`nope` is used")), "{e:?}");
+    let e = errors(&format!(
+        "{PARMUX_DEFS}PARMUX d, c1 ? v1, dflt;\nMOV d, v2;"
+    ));
+    assert!(e.iter().any(|m| m.contains("more than one")), "{e:?}");
+}
+
+#[test]
+fn parmux_needs_a_case_and_a_default() {
+    for bad in [
+        "PARMUX d, dflt;",              // no case
+        "PARMUX d, c1 ? v1;",           // no default
+        "PARMUX d, c1 ? v1, c2 ? v2,;", // trailing comma
+        "PARMUX d, c1 v1, dflt;",       // missing `?`
+    ] {
+        let e = generate(&prog(&format!("{PARMUX_DEFS}{bad}"))).expect_err(bad);
+        assert!(e[0].contains("Unrecognized token"), "{bad}: {e:?}");
+    }
+}
+
 #[test]
 fn add_and_seq() {
     let v = verilog_of(".wire a 4\n.wire b 4\n.wire s 4\n.wire e 1\nADD s, a, b;\nSEQ e, a, b;");

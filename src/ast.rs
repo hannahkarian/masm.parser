@@ -136,8 +136,28 @@ pub enum Instruction {
         offset: u32,
         length: u32,
     },
+    /// `PARMUX rd, c1 ? v1, c2 ? v2, ..., default;` — a parallel multiplexer, which
+    /// the frontend writes for a Yosys `$pmux` cell (a `case` statement). `rd` gets
+    /// the `choice` whose `cond` is 1, or `default` when none is. There is at least
+    /// one case, as in the Scala grammar (`rep1sep`).
+    ///
+    /// The conditions are meant to be one-hot. If several are 1, the Scala
+    /// compiler's `ParMuxDeconstruction` (a chain of MUXes, the last case outermost)
+    /// picks the *last* one, and so does Yosys' own model of `$pmux` in `sat`.
+    ParMux {
+        rd: String,
+        cases: Vec<ParMuxCase>,
+        default: String,
+    },
     /// `(order) FINISH cond;`
     Finish { order: u32, cond: String },
+}
+
+/// One `cond ? choice` of a PARMUX.
+#[derive(Debug)]
+pub struct ParMuxCase {
+    pub cond: String,
+    pub choice: String,
 }
 
 /// What the grammar produces: a flat list of these, which `build_program` groups

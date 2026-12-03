@@ -1,0 +1,247 @@
+.prog:
+.proc main:
+// wires
+	@DEBUGSYMBOL [ symbol = "a" ]
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:17.15-17.16" ]
+// \a
+	.wire ys_w0 8
+	.wire  ys_w1 8
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+// $0\a[7:0]
+	.wire ys_w2 8
+	.wire  ys_w3 8
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:34.32-34.40" ]
+// $add$designs/parmux/parmux.sv:34$6_Y
+	.wire ys_w4 8
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:46.13-46.40" ]
+// $eq$designs/parmux/parmux.sv:46$8_Y
+	.wire ys_w5 1
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:46.14-46.30" ]
+// $xor$designs/parmux/parmux.sv:46$7_Y
+	.wire ys_w6 8
+	.wire  ys_w7 8
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:46.44-46.57" ]
+// $eq$designs/parmux/parmux.sv:46$9_Y
+	.wire ys_w8 1
+	@DEBUGSYMBOL [ symbol = "state" ]
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:18.15-18.20" ]
+// \state
+	.wire ys_w9 2
+	.wire  ys_w10 1
+	.wire  ys_w11 1
+	.wire  ys_w12 1
+	.wire  ys_w13 1
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:46.13-46.57" ]
+// $logic_and$designs/parmux/parmux.sv:46$10_Y
+	.wire ys_w14 1
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+// $0\state[1:0]
+	.wire ys_w21 2
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+	@DEBUGSYMBOL [ symbol = "out" ]
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:19.15-19.18" ]
+// \out
+	.wire ys_w25 8
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+// $0\out[7:0]
+	.wire ys_w26 8
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+	@DEBUGSYMBOL [ symbol = "dec" ]
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:20.15-20.18" ]
+// \dec
+	.wire ys_w30 4
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+// $0\dec[3:0]
+	.wire ys_w31 4
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:47.13-47.20" ]
+// $manticore_task$designs/parmux/parmux.sv:47$EN$1
+	.wire ys_w35 1
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:22.5-49.8" ]
+// $0$manticore_task$designs/parmux/parmux.sv:47$EN$1[0:0]$3
+	.wire ys_w36 1
+// $procmux$20_CMP
+	.wire ys_w37 1
+// $procmux$21_CMP
+	.wire ys_w38 1
+	.wire  ys_w39 1
+	.wire  ys_w40 3
+	.wire  ys_w41 3
+	.wire  ys_w42 2
+	.wire  ys_w43 2
+	.wire  ys_w44 4
+	.wire  ys_w45 8
+	.wire  ys_w46 8
+	.wire  ys_w47 4
+	.wire  ys_w48 8
+	.wire  ys_w49 8
+// $procmux$25_CMP
+	.wire ys_w50 1
+// $procmux$26_CTRL
+	.wire ys_w51 1
+// $procmux$27_CMP
+	.wire ys_w52 1
+	.wire  ys_w53 3
+// $auto$manticore_subword.cc:43:transform$subword_out$40
+	.wire ys_w54 1
+	.wire  ys_w55 2
+	.wire  ys_w56 2
+// $auto$manticore_subword.cc:43:transform$subword_out$41
+	.wire ys_w57 1
+	.wire  ys_w58 2
+	.wire  ys_w59 2
+	.wire  ys_w60 1
+	.wire  ys_w61 3
+	.wire  ys_w62 3
+// $procmux$30_CMP
+	.wire ys_w63 1
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:27.28-27.46" ]
+// $ternary$designs/parmux/parmux.sv:27$5_Y
+	.wire ys_w64 2
+// $procmux$31_CMP
+	.wire ys_w65 1
+// $procmux$32_CMP
+	.wire ys_w66 1
+	.wire  ys_w67 2
+	.wire  ys_w68 1
+	.wire  ys_w69 8
+	.wire  ys_w70 8
+	.wire  ys_w71 8
+	.wire  ys_w72 8
+// $procmux$26_CMP
+	.wire ys_w73 2
+
+// states
+	.reg ys_r15 8 .input ys_i16 0b00000011 .output ys_o17
+	.reg ys_r18 2 .input ys_i19 0b00 .output ys_o20
+	.reg ys_r22 8 .input ys_i23 0b00000000 .output ys_o24
+	.reg ys_r27 4 .input ys_i28 0b0000 .output ys_o29
+	.reg ys_r32 1 .input ys_i33 0b0 .output ys_o34
+
+// memories
+// constants
+	.const ys_c0 3 0b101
+	.const ys_c1 1 0b1
+	.const ys_c2 6 0b111100
+	.const ys_c3 2 0b11
+	.const ys_c4 1 0b0
+	.const ys_c5 4 0b0001
+	.const ys_c6 4 0b0010
+	.const ys_c7 4 0b0100
+	.const ys_c8 4 0b1000
+	.const ys_c9 8 0b10100101
+	.const ys_c10 32 0b00000000000000000000000000000100
+	.const ys_c11 32 0b00000000000000000000000000000001
+	.const ys_c12 2 0b00
+	.const ys_c13 2 0b10
+	.const ys_c14 3 0b000
+	.const ys_c15 2 0b01
+
+// instructions
+// $add$designs/parmux/parmux.sv:23$4 : $add
+	PADZERO ys_w1, ys_c0, 8;
+	ADD ys_w2, ys_w0, ys_w1;
+// $add$designs/parmux/parmux.sv:34$6 : $add
+	PADZERO ys_w3, ys_c1, 8;
+	ADD ys_w4, ys_w0, ys_w3;
+// $eq$designs/parmux/parmux.sv:46$8 : $eq
+	PADZERO ys_w7, ys_c2, 8;
+	SEQ ys_w5, ys_w6, ys_w7;
+// $eq$designs/parmux/parmux.sv:46$9 : $eq
+	SEQ ys_w8, ys_w9, ys_c3;
+// $logic_and$designs/parmux/parmux.sv:46$10 : $logic_and
+	SEQ ys_w10, ys_w5, ys_c4;
+	SEQ ys_w11, ys_w8, ys_c4;
+	XOR ys_w12, ys_w10, ys_c1;
+	XOR ys_w13, ys_w11, ys_c1;
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:46.13-46.57" ]
+	AND ys_w14, ys_w12, ys_w13;
+// $manticore$designs/parmux/parmux.sv:47$11 : $manticore
+// $procdff$35 : $dff
+	MOV ys_w0, ys_i16;
+	MOV ys_o17, ys_w2;
+// $procdff$36 : $dff
+	MOV ys_w9, ys_i19;
+	MOV ys_o20, ys_w21;
+// $procdff$37 : $dff
+	MOV ys_w25, ys_i23;
+	MOV ys_o24, ys_w26;
+// $procdff$38 : $dff
+	MOV ys_w30, ys_i28;
+	MOV ys_o29, ys_w31;
+// $procdff$39 : $dff
+	MOV ys_w35, ys_i33;
+	MOV ys_o34, ys_w36;
+// $procmux$19 : $pmux
+	SLICE ys_w39, ys_w0, 7, 1;
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:0.0-0.0|designs/parmux/parmux.sv:39.9-44.16" ]
+	PARMUX ys_w31, ys_w37 ? ys_c6, ys_w38 ? ys_c7, ys_w39 ? ys_c8, ys_c5;
+// $procmux$20_CMP0 : $eq
+	SLICE ys_w40, ys_w0, 5, 3;
+	PADZERO ys_w41, ys_c1, 3;
+	SEQ ys_w37, ys_w40, ys_w41;
+// $procmux$21_CMP0 : $eq
+	SLICE ys_w42, ys_w0, 6, 2;
+	PADZERO ys_w43, ys_c1, 2;
+	SEQ ys_w38, ys_w42, ys_w43;
+// $procmux$24 : $pmux
+	SLICE ys_w44, ys_w0, 4, 4;
+// Concat gen { \a [3:0] \a [7:4] }
+	PADZERO ys_w45, ys_w44, 8;
+	SLICE ys_w47, ys_w0, 0, 4;
+	PADZERO ys_w46, ys_w47, 8;
+	SLL ys_w48, ys_w46, ys_c10;
+	OR ys_w49, ys_w48, ys_w45;
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:0.0-0.0|designs/parmux/parmux.sv:32.9-37.16" ]
+	PARMUX ys_w26, ys_w50 ? ys_w49, ys_w51 ? ys_w4, ys_w52 ? ys_w0, ys_c9;
+// $procmux$25_CMP0 : $eq
+	SLICE ys_w53, ys_w0, 0, 3;
+	SEQ ys_w50, ys_w53, ys_c0;
+// $procmux$26_ANY : $reduce_or
+// Concat gen { $auto$manticore_subword.cc:43:transform$subword_out$41 $auto$manticore_subword.cc:43:transform$subword_out$40 }
+	PADZERO ys_w55, ys_w54, 2;
+	PADZERO ys_w56, ys_w57, 2;
+	SLL ys_w58, ys_w56, ys_c11;
+	OR ys_w59, ys_w58, ys_w55;
+	SEQ ys_w60, ys_w59, ys_c12;
+	XOR ys_w51, ys_w60, ys_c1;
+// $procmux$26_CMP0 : $eq
+	PADZERO ys_w61, ys_c1, 3;
+	SEQ ys_w54, ys_w53, ys_w61;
+// $procmux$26_CMP1 : $eq
+	PADZERO ys_w62, ys_c13, 3;
+	SEQ ys_w57, ys_w53, ys_w62;
+// $procmux$27_CMP0 : $logic_not
+	SEQ ys_w52, ys_w53, ys_c14;
+// $procmux$29 : $pmux
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:0.0-0.0|designs/parmux/parmux.sv:25.9-30.16" ]
+	PARMUX ys_w21, ys_w63 ? ys_c3, ys_w65 ? ys_w64, ys_w66 ? ys_c15, ys_c12;
+// $procmux$30_CMP0 : $eq
+	SEQ ys_w63, ys_w9, ys_c13;
+// $procmux$31_CMP0 : $eq
+	PADZERO ys_w67, ys_c1, 2;
+	SEQ ys_w65, ys_w9, ys_w67;
+// $procmux$32_CMP0 : $logic_not
+	SEQ ys_w66, ys_w9, ys_c12;
+// $procmux$33 : $mux
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:46.13-46.57|designs/parmux/parmux.sv:46.9-47.21" ]
+	MUX ys_w36, ys_w14, ys_c4, ys_c1;
+// $ternary$designs/parmux/parmux.sv:27$5 : $mux
+	SLICE ys_w68, ys_w0, 0, 1;
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:27.28-27.46" ]
+	MUX ys_w64, ys_w68, ys_c15, ys_c13;
+// $xor$designs/parmux/parmux.sv:46$7 : $xor
+// Concat gen { \dec \dec }
+	PADZERO ys_w69, ys_w30, 8;
+	PADZERO ys_w70, ys_w30, 8;
+	SLL ys_w71, ys_w70, ys_c10;
+	OR ys_w72, ys_w71, ys_w69;
+	XOR ys_w6, ys_w25, ys_w72;
+// $manticore$designs/parmux/parmux.sv:47$11 : $manticore
+	@SOURCEINFO [ file = "designs/parmux/parmux.sv:47.13-47.20" ]
+	(0) FINISH ys_w35;
+// Connection
+	MOV ys_w73, ys_w59;
+
