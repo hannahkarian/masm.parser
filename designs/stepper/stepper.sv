@@ -7,7 +7,7 @@ module Main (input wire clock);
         step <= step + 1;
         if (step == 3)
             total <= total + 2;
-    `ifndef SYNTHESIS
+    `ifndef EQY
         if (total == 6)
             $finish;
     `endif

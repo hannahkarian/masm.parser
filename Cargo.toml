@@ -1,9 +1,3 @@
-# One workspace with two crates:
-#   masm_parser    (this directory)  MASM -> Rust -> Verilog, and the `verify` roundtrip
-#   hana-manticore (git submodule)   runs the Manticore frontend: Verilog -> main.masm
-[workspace]
-members = [".", "hana-manticore"]
-
 [package]
 name = "masm_parser"
 version = "0.1.0"
@@ -16,4 +10,6 @@ lalrpop = "0.23.1"
 lalrpop-util = { version = "0.23.1", features = ["lexer", "unicode"] }
 num-bigint = "0.4"
 pretty = "0.12"
-hana-manticore = { path = "hana-manticore" }
+# Runs the Manticore frontend (Verilog -> main.masm) for `verify`. A public git
+# dependency; Cargo.lock pins the commit, `cargo update -p hana-manticore` moves it.
+hana-manticore = { git = "https://github.com/hannahkarian/hana-manticore.git" }

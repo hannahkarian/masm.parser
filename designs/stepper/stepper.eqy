@@ -10,7 +10,7 @@
 # Run scripts/eqy_check.sh, which also checks that broken designs FAIL.
 
 [gold]
-read_verilog -sv stepper.sv
+read_verilog -sv -DEQY stepper.sv
 setattr -set keep 1 w:* w:$* %d
 prep -top Main
 

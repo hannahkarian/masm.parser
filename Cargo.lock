@@ -143,6 +143,7 @@ dependencies = [
 [[package]]
 name = "hana-manticore"
 version = "0.1.0"
+source = "git+https://github.com/hannahkarian/hana-manticore.git#ad36ee799cf01ae02da702f316910ce9d9741757"
 
 [[package]]
 name = "hashbrown"

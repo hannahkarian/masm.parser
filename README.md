@@ -32,18 +32,17 @@ stepper.sv ◄────────── EQY (stepper.eqy) ─────�
 Give it the Verilog design (one or more files); it does the whole roundtrip:
 
 ```sh
-git submodule update --init          # once, after cloning: fetches hana-manticore
 cargo run -- verify designs/alu/alu.sv
 cargo run -- verify top.sv counter.sv --out build/my_design
 ```
 
 | Step | Done by | Writes (in `--out`, default `build/verify/<first file>/`) |
 |------|---------|------------------------|
-| 1. Verilog → MASM | `hana-manticore` (submodule) runs `v2masmyosys` | `main.masm` |
+| 1. Verilog → MASM | `hana-manticore` (git dependency) runs `v2masmyosys` | `main.masm` |
 | 2. Find the top module and its clock input | a Yosys query (`select -write A:top/i:*`) | `design_ports.txt` |
 | 3. MASM → Verilog | this crate, module and clock named like the original | `main_generated.sv` |
 | 4. EQY, original vs generated: must PASS with at least 1 partition | `eqy` | `main.eqy`, `eqy.log` |
-| 5. EQY on a copy with every register update inverted: must FAIL | `eqy` | `main_mutant.sv`, `mutant.eqy`, `mutant_eqy.log` |
+| 5. EQY on a copy with every register update inverted (an XOR with all ones, added to the MASM program): must FAIL | `eqy` | `main_mutant.sv`, `mutant.eqy`, `mutant_eqy.log` |
 
 It ends with `RESULT: PASS` (exit code 0) or `RESULT: NOT VERIFIED` and the reasons.
 Step 5 is the automatic version of the broken copies in `scripts/eqy_check.sh`: if a
@@ -128,8 +127,7 @@ does, in the partition you would expect.
 | File | What it does |
 |------|--------------|
 | `src/main.rs` | Entry point: `masm_parser <file.masm>` (parse, check, write Verilog) or `masm_parser verify ...`. |
-| `src/pipeline.rs` | `verify`: frontend, top/clock query, generator, EQY config, EQY run and broken-copy check. |
-| `hana-manticore/` | Git submodule ([hana-manticore](https://github.com/hannahkarian/hana-manticore)), a workspace member: runs the Manticore frontend (Verilog → `main.masm`). |
+| `src/pipeline.rs` | `verify`: frontend ([hana-manticore](https://github.com/hannahkarian/hana-manticore), a Cargo git dependency), top/clock query, generator, EQY config, EQY run and broken-copy check. |
 | `src/tests.rs` | Unit tests (`cargo test`). |
 | `src/masm.lalrpop` | The grammar. LALRPOP turns it into a Rust parser at build time. |
 | `src/ast.rs` | The data types a parsed program is stored in, plus `build_program`. |

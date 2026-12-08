@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use lalrpop_util::lalrpop_mod;
 
 mod ast;
@@ -22,7 +24,7 @@ fn main() {
         Some("verify") => pipeline::verify(&args[1..]),
         Some(path) if !path.starts_with('-') => {
             let output = args.get(1).map(String::as_str).unwrap_or(DEFAULT_OUTPUT);
-            masm_to_verilog(path, output, "Main", "clock")
+            masm_to_verilog(Path::new(path), Path::new(output), "Main", "clock")
         }
         _ => Err(USAGE.to_string()),
     };
@@ -35,15 +37,21 @@ fn main() {
 /// Parses `masm_path`, checks it, and writes it as a Verilog module `top` with the
 /// single input `clock`. Warnings are printed; errors are returned as one message.
 pub fn masm_to_verilog(
-    masm_path: &str,
-    output: &str,
+    masm_path: &Path,
+    output: &Path,
     top: &str,
     clock: &str,
 ) -> Result<(), String> {
-    let text = std::fs::read_to_string(masm_path)
-        .map_err(|e| format!("could not read {masm_path}: {e}"))?;
+    let program = parse_masm(masm_path)?;
+    write_verilog(&program, masm_path, output, top, clock)
+}
 
-    let program = masm::ProgramParser::new().parse(&text).map_err(|e| {
+/// Reads and parses a MASM file. A parse error names the line and column.
+pub fn parse_masm(masm_path: &Path) -> Result<ast::Program, String> {
+    let text = std::fs::read_to_string(masm_path)
+        .map_err(|e| format!("could not read {}: {e}", masm_path.display()))?;
+
+    masm::ProgramParser::new().parse(&text).map_err(|e| {
         // LALRPOP reports byte offsets as `start:end`; show the start as line/column
         // plus the MASM line itself, so an unsupported instruction is easy to spot.
         let start = match &e {
@@ -54,7 +62,7 @@ pub fn masm_to_verilog(
             | lalrpop_util::ParseError::ExtraToken { token: (s, _, _) } => Some(*s),
             _ => None,
         };
-        let mut message = format!("parse error in {masm_path}");
+        let mut message = format!("parse error in {}", masm_path.display());
         if let Some(start) = start {
             let at = LineCol::of(&text, start);
             let line = text.lines().nth(at.0 - 1).unwrap_or("").trim();
@@ -67,9 +75,19 @@ pub fn masm_to_verilog(
             None => detail,
         };
         format!("{message}\n{detail}")
-    })?;
+    })
+}
 
-    let mut ctx = verilog::Context::new(&program, top, clock).map_err(|errors| {
+/// Checks `program` and writes it to `output` as a Verilog module `top` with the
+/// single input `clock`. `source` is only named in the header comment.
+pub fn write_verilog(
+    program: &ast::Program,
+    source: &Path,
+    output: &Path,
+    top: &str,
+    clock: &str,
+) -> Result<(), String> {
+    let mut ctx = verilog::Context::new(program, top, clock).map_err(|errors| {
         errors
             .iter()
             .map(|e| format!("error: {e}"))
@@ -79,11 +97,12 @@ pub fn masm_to_verilog(
     for warning in &ctx.warnings {
         eprintln!("warning: {}", warning);
     }
-    ctx.source = Some(masm_path.to_string());
+    ctx.source = Some(source.display().to_string());
 
-    let verilog = verilog::render(&program, &ctx);
-    std::fs::write(output, verilog).map_err(|e| format!("could not write {output}: {e}"))?;
-    println!("wrote {}", output);
+    let verilog = verilog::render(program, &ctx);
+    std::fs::write(output, verilog)
+        .map_err(|e| format!("could not write {}: {e}", output.display()))?;
+    println!("wrote {}", output.display());
     Ok(())
 }
 
