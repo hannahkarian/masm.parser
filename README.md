@@ -185,7 +185,7 @@ Every source file is commented line by line.
 | `SLT rd, a, b` | `assign rd = a < b;` |
 | `SLTS rd, a, b` | `assign rd = $signed(a) < $signed(b);` |
 | `MUX rd, sel, f, t` | `assign rd = sel ? t : f;` (note: MASM lists the *false* value first) |
-| `PADZERO rd, rs, 8` | `assign rd = {{N{1'b0}}, rs};` |
+| `PADZERO rd, rs, w` | `assign rd = {{(w − width(rs)){1'b0}}, rs};` |
 | `SLICE rd, rs, 2, 3` | `assign rd = rs[4:2];` (`length` bits from bit `offset` up; `rs[i]` for one bit, plain `rs` for all of it) |
 | `PARMUX rd, c1 ? v1, c2 ? v2, d` | `assign rd = c2 ? v2 : c1 ? v1 : d;` (any number of cases, at least one; the *last* case is the outermost, see below) |
 | `(0) FINISH c` | `` `ifndef SYNTHESIS `` `always @(*) if (c) $finish;` `` `endif `` |
