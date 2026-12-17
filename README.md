@@ -68,8 +68,20 @@ cargo run -- designs/stepper/stepper.masm designs/stepper/stepper_generated.sv
 cargo run -- some.masm                  # without an output file: writes generated.sv in the current directory
 ```
 
+To see what the parser made of a MASM file, without the checks and without writing
+Verilog (this also works for memories):
+
+```sh
+cargo run -- parse designs/mem/mem.masm
+```
+
+It prints, per process, every def and every instruction on one line, as stored in
+the `ast.rs` types, and then the `@DEBUGSYMBOL` names. A parse error is reported the
+same way as below.
+
 Errors (undeclared names, a signal assigned twice, ...) stop the program; width
-mismatches are printed as warnings and generation continues.
+mismatches are printed as warnings and generation continues. A program with a memory
+is parsed, but then stops with an error (see "Memories" below).
 
 **3. Equivalence check**:
 
@@ -77,13 +89,13 @@ mismatches are printed as warnings and generation continues.
 cd designs/stepper && eqy -f stepper.eqy   # [gold] = stepper.sv, [gate] = stepper_generated.sv
 ```
 
-The same works for `designs/alu`, `designs/shift`, `designs/shift_widths` and `designs/slice`.
+The same works for the other designs: `alu`, `shift`, `shift_widths`, `slice` and `parmux`.
 
 **4. Full check (recommended)** — runs EQY on the real design *and* on broken copies:
 
 ```sh
 cargo test                     # unit tests
-scripts/eqy_check.sh           # EQY on every design: real designs must PASS, 29 broken copies must FAIL
+scripts/eqy_check.sh           # EQY on every design: real designs must PASS, 33 broken copies must FAIL
 scripts/sim_check.sh           # Icarus Verilog: same trace and same $finish time
 ```
 
@@ -119,14 +131,14 @@ SRA and SLTS without `$signed` or with it on one side only), and of
 direction, and a mixed-width SLT with swapped operands), and of
 `slice_generated.sv` (a part-select or single bit one position off, a slice inside
 a concatenation shifted, a slice of the wrong signal, a wrong slice feeding an
-ADD). Each must FAIL, and it
-does, in the partition you would expect.
+ADD), and of `parmux_generated.sv` (choices swapped, a wrong default, a lost case).
+Each must FAIL, and it does.
 
 ## Files
 
 | File | What it does |
 |------|--------------|
-| `src/main.rs` | Entry point: `masm_parser <file.masm>` (parse, check, write Verilog) or `masm_parser verify ...`. |
+| `src/main.rs` | Entry point: `masm_parser <file.masm>` (parse, check, write Verilog), `masm_parser parse <file.masm>` (parse and print only) or `masm_parser verify ...`. |
 | `src/pipeline.rs` | `verify`: frontend ([hana-manticore](https://github.com/hannahkarian/hana-manticore), a Cargo git dependency), top/clock query, generator, EQY config, EQY run and broken-copy check. |
 | `src/tests.rs` | Unit tests (`cargo test`). |
 | `src/masm.lalrpop` | The grammar. LALRPOP turns it into a Rust parser at build time. |
@@ -190,15 +202,49 @@ Every source file is commented line by line.
 | `PARMUX rd, c1 ? v1, c2 ? v2, d` | `assign rd = c2 ? v2 : c1 ? v1 : d;` (any number of cases, at least one; the *last* case is the outermost, see below) |
 | `(0) FINISH c` | `` `ifndef SYNTHESIS `` `always @(*) if (c) $finish;` `` `endif `` |
 | `@DEBUGSYMBOL [ symbol = "x" ]` before a def | `(* keep *) wire x = <that def>;` (skipped with a warning if `x` is not a plain identifier or already used) |
-| other annotations, e.g. `@MEMBLOCK [ block = "mem", width = 8, capacity = 16 ]` | parsed, then ignored (any number of `key = value` pairs, string or integer values; the `[...]` is optional) |
+| `.mem m 16 256` | none: parsed only, see "Memories" below |
+| `(m, 0) LLD rd, m[ addr ]` (or `LD`) | none: parsed only |
+| `(m, 1) LST rs, m[ addr ], pred` (or `ST`; `, pred` is optional) | none: parsed only |
+| `@MEMBLOCK [ ... ]` and `@MEMINIT [ ... ]` before a `.mem` | none: stored with that memory |
+| other annotations, e.g. `@SOURCEINFO [ file = "a.sv:1" ]` | parsed, then ignored (any number of `key = value` pairs, string or integer values; the `[...]` is optional) |
 
 **Numbers** can be decimal (`12`), binary (`0b1100`) or hex (`0xc`). Constants and
-register init values can be any width, also over 64 bits; widths and the `FINISH`
-order must fit in 32 bits, and integer annotation values in 64 bits.
+register init values can be any width, also over 64 bits; widths, memory capacities, `SLICE`
+offsets and the `FINISH` and memory orders must fit in 32 bits, and integer
+annotation values in 64 bits.
 
 **Register naming.** A `.reg` has three names. `.input` is the flip-flop's Q (the
 value stored now, an *input* to the logic) and `.output` is its D (the value for
 the next clock edge, an *output* of the logic). This follows `manticore_writer.cc`.
+
+## Memories (parsed only)
+
+The parser reads memories, but the generator cannot print them yet. This is what the
+frontend writes for a memory and a write to one byte of a 16-bit word:
+
+```
+@MEMBLOCK [block = "\mem", width = 16, capacity = 16]
+@MEMINIT [ file = "/.../Main.mem.hex", width = 16, count = 16]
+.mem ys_m32 16 16
+...
+(ys_m32, 1) LLD ys_w33, ys_m32[ ys_w7 ];
+...                                          (replace one byte of ys_w33 -> ys_w41)
+(ys_m32, 2) LST ys_w41, ys_m32[ ys_w7 ], ys_w3;
+```
+
+- `.mem name width capacity` is stored as `Def::Mem`: `capacity` words of `width` bits,
+  together with the `@MEMBLOCK` and `@MEMINIT` before it.
+- `LLD` is stored as `Instruction::Load`, `LST` as `Instruction::Store`. `(ys_m32, 1)` is
+  the place of the access among all accesses to that memory. The last operand of `LST`
+  is the predicate: the write only happens when it is 1.
+- `LLD`, `LD`, `LST` and `ST` are reserved words, so a signal cannot have one of these
+  names.
+
+`Context::new` stops on a program with a memory, also in `verify` (step 3):
+
+```
+error: memory `ys_m32` (.mem): parsed but not implemented yet
+```
 
 ## Width rules
 
@@ -304,33 +350,33 @@ clock edge. That is why `always @(*) if (ys_w20) $finish;` behaves like the orig
 ## Limitations
 
 - Only the instructions in the table above are supported; anything else
-  (memories, `$display`, STOP, ASSERT, ...) is a parse error.
+  (`$display`, STOP, ASSERT, ...) is a parse error.
+- Memories are parsed, but no Verilog is generated for them: the program stops with
+  "parsed but not implemented yet".
 - The order of the PARMUX cases cannot be checked with EQY on frontend output, because
   the conditions there are one-hot, so any order gives the same result. The unit test
   `parmux_last_case_is_outermost` pins the order instead.
-- Annotations are parsed, but only `@DEBUGSYMBOL` is kept.
+- Annotations are parsed, but only `@DEBUGSYMBOL` on a def, and `@MEMBLOCK` and
+  `@MEMINIT` on a `.mem`, are kept.
 - A `.const` value that does not fit in its declared width is an error.
 - The test designs need a `$finish`: without a system call the frontend removes all
   logic (`Main` has no outputs) and stops with "Could not detect the clock!".
   The frontend defines `SYNTHESIS`, so that `$finish` must not be inside
-  `` `ifndef SYNTHESIS ``. `alu.sv` uses `` `ifndef EQY `` instead (see `alu.eqy`).
-  The committed `stepper.sv` has the `SYNTHESIS` guard, which was added after
-  `stepper.masm` was made; it cannot be given to the frontend as it is.
+  `` `ifndef SYNTHESIS ``. The designs use `` `ifndef EQY `` instead.
 - `masm_parser <file.masm>` always writes a module `Main` with clock `clock`. `verify`
   uses the names of the original design instead.
-- `verify` reads the original design with `-DEQY` (like `alu.eqy`), so `$finish`
-  must be guarded with `` `ifndef EQY ``. `stepper.sv` (see above) does not work with
-  `verify`; the other designs do.
+- `verify` reads the original design with `-DEQY` (like the `.eqy` files), so `$finish`
+  must be guarded with `` `ifndef EQY ``. All designs in `designs/` do this and pass.
 - Signals inside submodules are matched by their flattened name (`slow.value`), which
   the generator prints as the escaped identifier `\slow.value`.
 
 ### `$finish` and EQY
 
-- **Not checked by EQY.** `$finish` is a simulation command, not hardware. Yosys's
-  `read_verilog` defines `SYNTHESIS`, and both `stepper.sv` and `stepper_generated.sv` put the
-  `$finish` inside `` `ifndef SYNTHESIS ``, so EQY never sees it. (Changing the finish
-  condition in `stepper_generated.sv` still gives an EQY PASS.) `alu.sv` guards its `$finish`
-  with `` `ifndef EQY `` and `alu.eqy` reads it with `-DEQY`, with the same effect.
+- **Not checked by EQY.** `$finish` is a simulation command, not hardware. Every
+  original design guards it with `` `ifndef EQY `` and the `.eqy` files read it with
+  `-DEQY`. The generated file puts it inside `` `ifndef SYNTHESIS ``, which Yosys'
+  `read_verilog` defines. So EQY never sees it. (Changing the finish condition in
+  `stepper_generated.sv` still gives an EQY PASS.)
 - `scripts/sim_check.sh` only simulates stepper so far.
 - **Checked by simulation instead.** `scripts/sim_check.sh` runs both designs in Icarus
   Verilog and compares `step`/`total` every cycle and the time `$finish` is called. It

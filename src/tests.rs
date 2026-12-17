@@ -529,3 +529,327 @@ fn width_mismatch_is_a_warning() {
     let (_, w) = generate(&prog(".wire a 4\n.wire b 2\nMOV a, b;")).unwrap();
     assert!(w.iter().any(|m| m.contains("MOV operands differ")), "{w:?}");
 }
+
+// Memories: parsed only. The MASM below has the exact format of manticore_writer.cc
+// (leading tabs, spaces inside `[ ]`), copied from the frontend's output.
+
+/// Parses a program body and returns its only process.
+fn process_of(body: &str) -> crate::ast::Process {
+    let mut program = masm::ProgramParser::new()
+        .parse(&prog(body))
+        .unwrap_or_else(|e| panic!("{e}\n{body}"));
+    program.processes.remove(0)
+}
+
+/// `(mem, order)` in front of a load or store.
+fn order(mem: &str, order: u32) -> crate::ast::MemoryOrder {
+    crate::ast::MemoryOrder {
+        mem: mem.to_string(),
+        order,
+    }
+}
+
+#[test]
+fn mem_keeps_its_memblock_and_meminit() {
+    use crate::ast::AnnotationValue::{Int, Str};
+    use crate::ast::{Annotation, Def};
+    // `\mem`: the writer prints the Yosys name, which starts with a backslash
+    let process = process_of(
+        "\t@MEMBLOCK [block = \"\\mem\", width = 16, capacity = 16]\n\
+         \t@MEMINIT [ file = \"/tmp/out/Main.mem.hex\", width = 16, count = 16]\n\
+         \t.mem ys_m32 16 16",
+    );
+    let [Def::Mem {
+        name,
+        width,
+        capacity,
+        annotations,
+    }] = process.defs.as_slice()
+    else {
+        panic!("expected one .mem: {:?}", process.defs);
+    };
+    assert_eq!((name.as_str(), *width, *capacity), ("ys_m32", 16, 16));
+    let key = |k: &str| k.to_string();
+    assert_eq!(
+        *annotations,
+        [
+            Annotation {
+                name: key("MEMBLOCK"),
+                fields: vec![
+                    (key("block"), Str(key("\\mem"))),
+                    (key("width"), Int(16)),
+                    (key("capacity"), Int(16)),
+                ],
+            },
+            Annotation {
+                name: key("MEMINIT"),
+                fields: vec![
+                    (key("file"), Str(key("/tmp/out/Main.mem.hex"))),
+                    (key("width"), Int(16)),
+                    (key("count"), Int(16)),
+                ],
+            },
+        ]
+    );
+}
+
+#[test]
+fn memory_annotations_only_apply_to_the_next_mem() {
+    // The second .mem has only a MEMBLOCK, the third has nothing; SOURCEINFO is
+    // dropped, and a DEBUGSYMBOL after the memories still reaches its wire.
+    let process = process_of(
+        "\t@MEMBLOCK [block = \"\\ram\", width = 8, capacity = 16]\n\
+         \t@MEMINIT [ file = \"ram.hex\", width = 8, count = 16]\n\
+         \t.mem ys_m17 8 16\n\
+         \t@SOURCEINFO [ file = \"a.sv:1\" ]\n\
+         \t@MEMBLOCK [block = \"\\rom\", width = 8, capacity = 16]\n\
+         \t.mem ys_m24 8 16\n\
+         \t.mem ys_m25 8 16\n\
+         \t@DEBUGSYMBOL [ symbol = \"q\" ]\n\
+         \t.wire ys_w6 8",
+    );
+    let kept: Vec<(&str, Vec<&str>)> = process
+        .defs
+        .iter()
+        .filter_map(|def| match def {
+            crate::ast::Def::Mem {
+                name, annotations, ..
+            } => Some((
+                name.as_str(),
+                annotations.iter().map(|a| a.name.as_str()).collect(),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            ("ys_m17", vec!["MEMBLOCK", "MEMINIT"]),
+            ("ys_m24", vec!["MEMBLOCK"]),
+            ("ys_m25", vec![]),
+        ]
+    );
+    let [symbol] = process.debug_symbols.as_slice() else {
+        panic!("expected one symbol: {:?}", process.debug_symbols);
+    };
+    assert_eq!(
+        (symbol.symbol.as_str(), symbol.signal.as_str()),
+        ("q", "ys_w6")
+    );
+}
+
+#[test]
+fn load_has_a_long_and_a_short_form() {
+    for op in ["LLD", "LD"] {
+        let process = process_of(&format!("\t(ys_m32, 1) {op} ys_w33, ys_m32[ ys_w7 ];"));
+        let [crate::ast::Instruction::Load {
+            order: o,
+            rd,
+            mem,
+            addr,
+        }] = process.instructions.as_slice()
+        else {
+            panic!("{op}: {:?}", process.instructions);
+        };
+        assert_eq!(*o, order("ys_m32", 1), "{op}");
+        assert_eq!([rd, mem, addr], ["ys_w33", "ys_m32", "ys_w7"], "{op}");
+    }
+}
+
+#[test]
+fn store_has_a_long_and_a_short_form_and_an_optional_predicate() {
+    for op in ["LST", "ST"] {
+        for (pred_text, expected) in [(", ys_w3", Some("ys_w3")), ("", None)] {
+            let text = format!("\t(ys_m32, 2) {op} ys_w41, ys_m32[ ys_w7 ]{pred_text};");
+            let process = process_of(&text);
+            let [crate::ast::Instruction::Store {
+                order: o,
+                rs,
+                mem,
+                addr,
+                pred,
+            }] = process.instructions.as_slice()
+            else {
+                panic!("{text}: {:?}", process.instructions);
+            };
+            assert_eq!(*o, order("ys_m32", 2), "{text}");
+            assert_eq!([rs, mem, addr], ["ys_w41", "ys_m32", "ys_w7"], "{text}");
+            assert_eq!(pred.as_deref(), expected, "{text}");
+        }
+    }
+}
+
+/// `if (we[0]) mem[addr][7:0] <= ...`: load the old word, put the new low byte in it
+/// with SLICE/SLL/AND/OR, and store the result. `(0) FINISH` comes first, so this
+/// also has both kinds of `(` right after each other.
+const BYTE_ENABLE: &str = "\t(0) FINISH ys_w28;\n\
+                           \t(ys_m32, 1) LLD ys_w33, ys_m32[ ys_w7 ];\n\
+                           \tSLICE ys_w34, ys_w10, 0, 8;\n\
+                           \tPADZERO ys_w35, ys_w34, 16;\n\
+                           \tPADZERO ys_w36, ys_c6, 16;\n\
+                           \tSLL ys_w37, ys_w36, ys_c7;\n\
+                           \tOR ys_w38, ys_w37, ys_w35;\n\
+                           \tAND ys_w39, ys_w38, ys_c8;\n\
+                           \tAND ys_w40, ys_w33, ys_c9;\n\
+                           \tOR ys_w41, ys_w39, ys_w40;\n\
+                           \t(ys_m32, 2) LST ys_w41, ys_m32[ ys_w7 ], ys_w3;";
+
+#[test]
+fn byte_enable_sequence() {
+    use crate::ast::{BinaryOp, Instruction};
+    let process = process_of(BYTE_ENABLE);
+    let instructions = &process.instructions;
+    assert_eq!(instructions.len(), 11, "{instructions:?}");
+    assert!(
+        matches!(&instructions[0], Instruction::Finish { order: 0, cond } if cond == "ys_w28"),
+        "{:?}",
+        instructions[0]
+    );
+    // the old word is loaded first...
+    assert!(
+        matches!(&instructions[1], Instruction::Load { order: o, rd, .. }
+            if *o == order("ys_m32", 1) && rd == "ys_w33"),
+        "{:?}",
+        instructions[1]
+    );
+    // ...and the merged word is what gets stored, at the next order number
+    assert!(
+        matches!(&instructions[9], Instruction::Binary { op: BinaryOp::Or, rd, .. }
+            if rd == "ys_w41"),
+        "{:?}",
+        instructions[9]
+    );
+    assert!(
+        matches!(&instructions[10], Instruction::Store { order: o, rs, pred: Some(pred), .. }
+            if *o == order("ys_m32", 2) && rs == "ys_w41" && pred == "ys_w3"),
+        "{:?}",
+        instructions[10]
+    );
+}
+
+#[test]
+fn finish_still_parses() {
+    // `(0) FINISH` and `(mem, 0) LLD` both start with `(`
+    let process = process_of("\t(0) FINISH ys_w28;");
+    assert!(
+        matches!(process.instructions.as_slice(),
+            [crate::ast::Instruction::Finish { order: 0, cond }] if cond == "ys_w28"),
+        "{:?}",
+        process.instructions
+    );
+}
+
+#[test]
+fn malformed_memory_lines_are_parse_errors() {
+    for bad in [
+        ".mem m 16",                // no capacity
+        "(m, 0) LLD d, m;",         // no address
+        "(m, 0) LLD d, m[ a ], p;", // a load has no predicate
+        "(m, 0) LST s, m[ a ],;",   // trailing comma
+        "(m, 0) LST s, m[ a ] p;",  // missing comma
+        "(0) LLD d, m[ a ];",       // order without the memory
+        "(m) LLD d, m[ a ];",       // order without the number
+        "LLD d, m[ a ];",           // no order
+        "(m, 0) FINISH c;",         // a memory order on FINISH
+    ] {
+        assert!(
+            masm::ProgramParser::new().parse(&prog(bad)).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn memory_is_not_implemented_yet() {
+    // One error per .mem, and no "never declared" errors for the names it uses.
+    let e = errors(&format!(
+        "\t.mem ys_m32 16 16\n\t.mem ys_m33 8 4\n{BYTE_ENABLE}"
+    ));
+    assert_eq!(
+        e,
+        [
+            "memory `ys_m32` (.mem): parsed but not implemented yet",
+            "memory `ys_m33` (.mem): parsed but not implemented yet",
+        ]
+    );
+    // a load or store without a .mem is caught too
+    let e = errors(BYTE_ENABLE);
+    assert_eq!(
+        e,
+        [
+            "load from memory `ys_m32` (LLD): parsed but not implemented yet",
+            "store to memory `ys_m32` (LST): parsed but not implemented yet",
+        ]
+    );
+}
+
+/// The real frontend output for `designs/mem/mem.sv`: one memory, read by `data <=
+/// mem[addr]`, written whole by `mem[addr] <= ...`, and written one byte at a time
+/// under `if (cycle[0])` (a load, bit operations, and a store with a predicate).
+/// `cargo test frontend_mem -- --nocapture` prints what was parsed.
+#[test]
+fn frontend_mem_design_parses() {
+    use crate::ast::{AnnotationValue, Def, Instruction};
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("designs/mem/mem.masm");
+    let program = crate::parse_masm(&path).unwrap_or_else(|e| panic!("{e}"));
+    let process = &program.processes[0];
+
+    let mems: Vec<&Def> = process
+        .defs
+        .iter()
+        .filter(|d| matches!(d, Def::Mem { .. }))
+        .collect();
+    let accesses: Vec<&Instruction> = process
+        .instructions
+        .iter()
+        .filter(|i| matches!(i, Instruction::Load { .. } | Instruction::Store { .. }))
+        .collect();
+    println!("{mems:#?}\n{accesses:#?}");
+
+    // one 16 x 16-bit memory, with the original name and the initial contents
+    let [Def::Mem { name, width: 16, capacity: 16, annotations }] = mems[..] else {
+        panic!("expected one .mem 16 16: {mems:?}");
+    };
+    let names: Vec<&str> = annotations.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["MEMBLOCK", "MEMINIT"]);
+    assert!(annotations[0]
+        .fields
+        .contains(&("block".to_string(), AnnotationValue::Str("\\mem".to_string()))));
+
+    // two loads and two stores, each access numbered 0..3, all to this memory
+    let mut orders: Vec<u32> = accesses
+        .iter()
+        .map(|i| match i {
+            Instruction::Load { order, mem, .. } | Instruction::Store { order, mem, .. } => {
+                assert_eq!((&order.mem, mem), (name, name), "{i:?}");
+                order.order
+            }
+            _ => unreachable!(),
+        })
+        .collect();
+    orders.sort();
+    assert_eq!(orders, [0, 1, 2, 3]);
+    let loads = accesses.iter().filter(|i| matches!(i, Instruction::Load { .. })).count();
+    assert_eq!(loads, 2, "the `data` read and the old word of the byte write");
+    // the byte write is the only one under an `if`: its predicate is not a constant
+    let preds: Vec<&str> = accesses
+        .iter()
+        .filter_map(|i| match i {
+            Instruction::Store { pred: Some(p), .. } => Some(p.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(preds.len(), 2, "{accesses:?}");
+    assert!(preds.iter().any(|p| p.starts_with("ys_w")), "{preds:?}");
+}
+
+/// `masm_parser parse` prints a program with a memory, which `Context::new` rejects.
+#[test]
+fn parse_command_dumps_a_memory_program() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("designs/mem/mem.masm");
+    let out = crate::dump(&crate::parse_masm(&path).unwrap());
+    assert!(out.starts_with("process main\n  defs ("), "{out}");
+    assert!(out.contains("\n    Mem { name: \"ys_m30\", width: 16, capacity: 16,"), "{out}");
+    assert_eq!(out.matches("\n    Load {").count(), 2, "{out}");
+    assert_eq!(out.matches("\n    Store {").count(), 2, "{out}");
+}

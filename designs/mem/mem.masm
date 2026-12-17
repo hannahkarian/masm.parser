@@ -1,0 +1,179 @@
+.prog:
+.proc main:
+// wires
+// $rep_wire$
+	.wire ys_w0 7
+// $auto$manticore_subword.cc:43:transform$subword_out$125
+	.wire ys_w1 1
+	@DEBUGSYMBOL [ symbol = "cycle" ]
+	@SOURCEINFO [ file = "mem.sv:15.16-15.21" ]
+// \cycle
+	.wire ys_w2 8
+	.wire  ys_w3 8
+	@SOURCEINFO [ file = "mem.sv:23.5-35.8" ]
+// $0\cycle[7:0]
+	.wire ys_w4 8
+	@DEBUGSYMBOL [ symbol = "data" ]
+	@SOURCEINFO [ file = "mem.sv:16.16-16.20" ]
+// \data
+	.wire ys_w5 16
+	.wire  ys_w6 16
+	@SOURCEINFO [ file = "mem.sv:23.5-35.8" ]
+// $0$memwr$\mem$mem.sv:28$18_DATA[15:0]$23
+	.wire ys_w7 16
+	@DEBUGSYMBOL [ symbol = "addr" ]
+	@SOURCEINFO [ file = "mem.sv:14.16-14.20" ]
+// \addr
+	.wire ys_w8 4
+	.wire  ys_w9 4
+	@SOURCEINFO [ file = "mem.sv:23.5-35.8" ]
+// $0$memwr$\mem$mem.sv:30$19_ADDR[3:0]$25
+	.wire ys_w10 4
+	@SOURCEINFO [ file = "mem.sv:32.13-32.28" ]
+// $eq$mem.sv:32$37_Y
+	.wire ys_w11 1
+	@SOURCEINFO [ file = "mem.sv:32.32-32.48" ]
+// $eq$mem.sv:32$38_Y
+	.wire ys_w12 1
+	.wire  ys_w13 1
+	.wire  ys_w14 1
+	.wire  ys_w15 1
+	.wire  ys_w16 1
+	@SOURCEINFO [ file = "mem.sv:32.13-32.48" ]
+// $logic_or$mem.sv:32$39_Y
+	.wire ys_w17 1
+	@SOURCEINFO [ file = "mem.sv:23.5-35.8" ]
+	@SOURCEINFO [ file = "mem.sv:23.5-35.8" ]
+	@SOURCEINFO [ file = "mem.sv:23.5-35.8" ]
+	@SOURCEINFO [ file = "mem.sv:33.13-33.20" ]
+// $manticore_task$mem.sv:33$EN$20
+	.wire ys_w27 1
+	@SOURCEINFO [ file = "mem.sv:23.5-35.8" ]
+// $0$manticore_task$mem.sv:33$EN$20[0:0]$28
+	.wire ys_w28 1
+	.wire  ys_w29 1
+	@SOURCEINFO [ file = "mem.sv:13.16-13.19" ]
+	.wire  ys_w31 16
+	.wire  ys_w32 8
+	.wire  ys_w33 8
+	.wire  ys_w34 7
+	.wire  ys_w35 8
+	.wire  ys_w36 8
+	.wire  ys_w37 16
+	.wire  ys_w38 16
+	.wire  ys_w39 16
+	.wire  ys_w40 16
+	.wire  ys_w41 16
+	.wire  ys_w42 16
+	.wire  ys_w43 16
+// $auto$manticore_subword.cc:74:transform$subword_lhs$126
+	.wire ys_w47 7
+// $0$memwr$\mem$mem.sv:30$19_EN[15:0]$27
+	.wire ys_w48 8
+	.wire  ys_w49 8
+	.wire  ys_w50 8
+	.wire  ys_w51 8
+	.wire  ys_w52 8
+
+// states
+	.reg ys_r18 4 .input ys_i19 0b0000 .output ys_o20
+	.reg ys_r21 8 .input ys_i22 0b00000000 .output ys_o23
+	.reg ys_r24 1 .input ys_i25 0b0 .output ys_o26
+	.reg ys_r44 16 .input ys_i45 0b0000000000000000 .output ys_o46
+
+// memories
+	@MEMBLOCK [block = "\mem", width = 16, capacity = 16]
+	@MEMINIT [ file = "/home/hana/projects/masm_parser/designs/mem/Main.mem.hex", width = 16, count = 16]
+	.mem ys_m30 16 16
+
+// constants
+	.const ys_c0 7 0b0000000
+	.const ys_c1 7 0b1111111
+	.const ys_c2 1 0b1
+	.const ys_c3 2 0b11
+	.const ys_c4 8 0b11001000
+	.const ys_c5 16 0b1011111011101111
+	.const ys_c6 1 0b0
+	.const ys_c7 32 0b00000000000000000000000000000001
+	.const ys_c8 8 0b00000000
+	.const ys_c9 32 0b00000000000000000000000000001000
+	.const ys_c10 16 0b0000000011111111
+	.const ys_c11 16 0b1111111100000000
+	.const ys_c12 32 0b00000000000000000000000000000111
+
+// instructions
+// $rep_mux$ : $mux
+	MUX ys_w0, ys_w1, ys_c0, ys_c1;
+// $add$mem.sv:24$29 : $add
+	PADZERO ys_w3, ys_c2, 8;
+	ADD ys_w4, ys_w2, ys_w3;
+// $add$mem.sv:28$32 : $add
+	PADZERO ys_w6, ys_c3, 16;
+	ADD ys_w7, ys_w5, ys_w6;
+// $add$mem.sv:30$36 : $add
+	PADZERO ys_w9, ys_c2, 4;
+	ADD ys_w10, ys_w8, ys_w9;
+// $auto$mem.cc:273:emit$104 : $memrd_v2
+// $auto$mem.cc:298:emit$105 : $memwr_v2
+// $auto$mem.cc:298:emit$106 : $memwr_v2
+// $eq$mem.sv:32$37 : $eq
+	SEQ ys_w11, ys_w2, ys_c4;
+// $eq$mem.sv:32$38 : $eq
+	SEQ ys_w12, ys_w5, ys_c5;
+// $logic_or$mem.sv:32$39 : $logic_or
+	SEQ ys_w13, ys_w11, ys_c6;
+	SEQ ys_w14, ys_w12, ys_c6;
+	XOR ys_w15, ys_w13, ys_c2;
+	XOR ys_w16, ys_w14, ys_c2;
+	@SOURCEINFO [ file = "mem.sv:32.13-32.48" ]
+	OR ys_w17, ys_w15, ys_w16;
+// $manticore$mem.sv:33$56 : $manticore
+// $procdff$90 : $dff
+	MOV ys_w8, ys_i19;
+	MOV ys_o20, ys_w10;
+// $procdff$91 : $dff
+	MOV ys_w2, ys_i22;
+	MOV ys_o23, ys_w4;
+// $procdff$99 : $dff
+	MOV ys_w27, ys_i25;
+	MOV ys_o26, ys_w28;
+// $procmux$80 : $mux
+	SLICE ys_w29, ys_w2, 0, 1;
+	@SOURCEINFO [ file = "mem.sv:29.13-29.21|mem.sv:29.9-30.44" ]
+	MUX ys_w1, ys_w29, ys_c6, ys_c2;
+// $procmux$88 : $mux
+	@SOURCEINFO [ file = "mem.sv:32.13-32.48|mem.sv:32.9-33.21" ]
+	MUX ys_w28, ys_w17, ys_c6, ys_c2;
+// $manticore$mem.sv:33$56 : $manticore
+	@SOURCEINFO [ file = "mem.sv:33.13-33.20" ]
+	(0) FINISH ys_w27;
+	(ys_m30, 1) LST ys_w7, ys_m30[ ys_w8 ], ys_c2;
+	(ys_m30, 2) LLD ys_w31, ys_m30[ ys_w10 ];
+// Concat gen { 8'00000000 \cycle [7:1] 1'1 }
+	PADZERO ys_w32, ys_c2, 8;
+	SLICE ys_w34, ys_w2, 1, 7;
+	PADZERO ys_w33, ys_w34, 8;
+	SLL ys_w35, ys_w33, ys_c7;
+	OR ys_w36, ys_w35, ys_w32;
+	PADZERO ys_w37, ys_w36, 16;
+	PADZERO ys_w38, ys_c8, 16;
+	SLL ys_w39, ys_w38, ys_c9;
+	OR ys_w40, ys_w39, ys_w37;
+	AND ys_w41, ys_w40, ys_c10;
+	AND ys_w42, ys_w31, ys_c11;
+	OR ys_w43, ys_w41, ys_w42;
+	(ys_m30, 3) LST ys_w43, ys_m30[ ys_w10 ], ys_w1;
+// memory internal dff
+	MOV ys_w5, ys_i45;
+// // uses ys_o46
+	(ys_m30, 0) LLD ys_o46, ys_m30[ ys_w8 ];
+// Connection
+	MOV ys_w47, ys_w0;
+// Connection
+// Concat gen { $auto$manticore_subword.cc:43:transform$subword_out$125 $auto$manticore_subword.cc:74:transform$subword_lhs$126 }
+	PADZERO ys_w49, ys_w47, 8;
+	PADZERO ys_w50, ys_w1, 8;
+	SLL ys_w51, ys_w50, ys_c12;
+	OR ys_w52, ys_w51, ys_w49;
+	MOV ys_w48, ys_w52;
+

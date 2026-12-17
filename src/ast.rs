@@ -25,7 +25,7 @@ pub struct DebugSymbol {
 }
 
 /// `@MEMBLOCK [ block = "mem", width = 8, capacity = 16 ]`
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Annotation {
     pub name: String,
     pub fields: Vec<(String, AnnotationValue)>,
@@ -57,6 +57,18 @@ pub enum Def {
         current: String,
         init: Option<BigUint>,
         next: String,
+    },
+    /// `.mem ys_m32 16 16` — a memory of `capacity` words of `width` bits.
+    ///
+    /// `annotations` holds the `@MEMBLOCK` (original name and size) and `@MEMINIT`
+    /// (file with the initial contents) written before it, in file order.
+    ///
+    /// Only parsed for now: `Context::new` in verilog.rs stops with an error.
+    Mem {
+        name: String,
+        width: u32,
+        capacity: u32,
+        annotations: Vec<Annotation>,
     },
 }
 
@@ -151,6 +163,36 @@ pub enum Instruction {
     },
     /// `(order) FINISH cond;`
     Finish { order: u32, cond: String },
+    /// `(mem, n) LLD rd, mem[ addr ];` (or `LD`) — `rd` gets the word at `addr`.
+    /// Only parsed for now, like `Def::Mem`.
+    Load {
+        order: MemoryOrder,
+        rd: String,
+        mem: String,
+        addr: String,
+    },
+    /// `(mem, n) LST rs, mem[ addr ], pred;` (or `ST`) — writes `rs` to the word at
+    /// `addr` when `pred` is 1, or always when there is no `pred`.
+    /// Only parsed for now, like `Def::Mem`.
+    ///
+    /// There is no byte enable in MASM: for a write to part of a word the frontend
+    /// loads the old word, replaces some of its bits, and stores the result.
+    Store {
+        order: MemoryOrder,
+        rs: String,
+        mem: String,
+        addr: String,
+        pred: Option<String>,
+    },
+}
+
+/// The `(mem, n)` in front of a load or store: its place `order` among the accesses
+/// to memory `mem`. The name is written again in `mem[ addr ]`; both are stored, as
+/// in the Scala compiler, and it is not checked that they are the same.
+#[derive(Debug, PartialEq)]
+pub struct MemoryOrder {
+    pub mem: String,
+    pub order: u32,
 }
 
 /// One `cond ? choice` of a PARMUX.
@@ -174,15 +216,16 @@ impl Def {
     /// The name an annotation in front of this def refers to.
     pub fn signal_name(&self) -> &str {
         match self {
-            Def::Wire { name, .. } | Def::Const { name, .. } => name,
+            Def::Wire { name, .. } | Def::Const { name, .. } | Def::Mem { name, .. } => name,
             Def::Reg { current, .. } => current,
         }
     }
 }
 
 /// Annotations are written *before* the item they describe, so they are collected
-/// in `pending` and handed to the next item. Only `@DEBUGSYMBOL` on a def is kept
-/// for now; all other annotations are dropped.
+/// in `pending` and handed to the next item. Only `@DEBUGSYMBOL` on a def, and
+/// `@MEMBLOCK` and `@MEMINIT` on a `.mem`, are kept for now; all other annotations
+/// are dropped.
 pub fn build_program(items: Vec<Item>) -> Result<Program, String> {
     let mut processes: Vec<Process> = Vec::new();
     let mut pending: Vec<Annotation> = Vec::new();
@@ -205,7 +248,7 @@ pub fn build_program(items: Vec<Item>) -> Result<Program, String> {
             .last_mut()
             .ok_or_else(|| "definition or instruction outside .proc".to_string())?;
         match item {
-            Item::Def(d) => {
+            Item::Def(mut d) => {
                 for a in annotations.iter().filter(|a| a.name == "DEBUGSYMBOL") {
                     for (key, value) in &a.fields {
                         if let ("symbol", AnnotationValue::Str(symbol)) = (key.as_str(), value) {
@@ -215,6 +258,16 @@ pub fn build_program(items: Vec<Item>) -> Result<Program, String> {
                             });
                         }
                     }
+                }
+                if let Def::Mem {
+                    annotations: kept, ..
+                } = &mut d
+                {
+                    kept.extend(
+                        annotations
+                            .into_iter()
+                            .filter(|a| a.name == "MEMBLOCK" || a.name == "MEMINIT"),
+                    );
                 }
                 process.defs.push(d);
             }

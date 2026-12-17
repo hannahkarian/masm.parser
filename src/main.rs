@@ -15,6 +15,8 @@ const DEFAULT_OUTPUT: &str = "generated.sv";
 const USAGE: &str = "usage:
   masm_parser <file.masm> [output.sv]
       MASM -> Verilog (writes generated.sv when no output file is given)
+  masm_parser parse <file.masm>
+      parse only, and print what was parsed (no checks, no Verilog)
   masm_parser verify <design.sv>... [--out <dir>] [--no-mutant]
       Verilog -> main.masm -> Verilog, then EQY against the original design";
 
@@ -22,6 +24,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("verify") => pipeline::verify(&args[1..]),
+        Some("parse") => match &args[1..] {
+            [path] => parse_masm(Path::new(path)).map(|program| print!("{}", dump(&program))),
+            _ => Err(USAGE.to_string()),
+        },
         Some(path) if !path.starts_with('-') => {
             let output = args.get(1).map(String::as_str).unwrap_or(DEFAULT_OUTPUT);
             masm_to_verilog(Path::new(path), Path::new(output), "Main", "clock")
@@ -76,6 +82,30 @@ pub fn parse_masm(masm_path: &Path) -> Result<ast::Program, String> {
         };
         format!("{message}\n{detail}")
     })
+}
+
+/// What `masm_parser parse` prints: per process its defs, then its instructions, one
+/// per line as stored in the ast.rs types, and the @DEBUGSYMBOL names. The checks of
+/// `Context::new` are not run, so this also works for parts the generator cannot
+/// print yet, such as memories.
+pub fn dump(program: &ast::Program) -> String {
+    let mut out = String::new();
+    for process in &program.processes {
+        out += &format!("process {}\n", process.name);
+        out += &format!("  defs ({}):\n", process.defs.len());
+        for def in &process.defs {
+            out += &format!("    {def:?}\n");
+        }
+        out += &format!("  instructions ({}):\n", process.instructions.len());
+        for instruction in &process.instructions {
+            out += &format!("    {instruction:?}\n");
+        }
+        out += &format!("  debug symbols ({}):\n", process.debug_symbols.len());
+        for symbol in &process.debug_symbols {
+            out += &format!("    {symbol:?}\n");
+        }
+    }
+    out
 }
 
 /// Checks `program` and writes it to `output` as a Verilog module `top` with the

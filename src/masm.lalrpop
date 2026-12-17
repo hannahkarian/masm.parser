@@ -63,6 +63,9 @@ Def: Def = {
         Def::Const { name, width, value },
     ".reg" <name:Ident> <width:Width> ".input" <current:Ident> <init:Num?> ".output" <next:Ident> =>
         Def::Reg { name, width, current, init, next },
+    // build_program fills in the annotations that were written before it.
+    ".mem" <name:Ident> <width:Width> <capacity:Width> =>
+        Def::Mem { name, width, capacity, annotations: Vec::new() },
 };
 
 Instruction: Instruction = {
@@ -81,7 +84,20 @@ Instruction: Instruction = {
         Instruction::ParMux { rd, cases, default },
     "(" <order:Width> ")" "FINISH" <cond:Ident> =>
         Instruction::Finish { order, cond },
+    <order:MemoryOrder> LoadOp <rd:Ident> "," <mem:Ident> "[" <addr:Ident> "]" =>
+        Instruction::Load { order, rd, mem, addr },
+    // The predicate is optional, as in the Scala parser.
+    <order:MemoryOrder> StoreOp <rs:Ident> "," <mem:Ident> "[" <addr:Ident> "]" <pred:("," <Ident>)?> =>
+        Instruction::Store { order, rs, mem, addr, pred },
 };
+
+// `(mem, 1)` in front of a load or store. FINISH has a number right after the `(`,
+// so the parser can tell the two apart.
+MemoryOrder: MemoryOrder = "(" <mem:Ident> "," <order:Width> ")" => MemoryOrder { mem, order };
+
+// The writer uses the long names; the Scala parser accepts both.
+LoadOp: () = { "LLD" => (), "LD" => () };
+StoreOp: () = { "LST" => (), "ST" => () };
 
 // `cond ? choice`
 ParMuxCase: ParMuxCase = <cond:Ident> "?" <choice:Ident> => ParMuxCase { cond, choice };
@@ -118,7 +134,7 @@ Num: BigUint = {
     <s:r"0x[0-9a-fA-F]+"> => BigUint::parse_bytes(&s.as_bytes()[2..], 16).unwrap(),
 };
 
-// A width (or FINISH order, or SLICE offset).
+// A width (or memory capacity, or FINISH or memory order, or SLICE offset).
 Width: u32 = <n:Num> =>? u32::try_from(&n).map_err(|_| ParseError::User {
     error: format!("width `{n}` is too large"),
 });

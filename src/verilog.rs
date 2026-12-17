@@ -46,7 +46,12 @@ impl Context {
             signals: HashMap::new(),
             aliases: Vec::new(),
         };
-        let mut errors = Vec::new();
+        // Memories are only parsed so far. Stop before the other checks: they do not
+        // know about memories and would report every memory name as undeclared.
+        let mut errors = memory_errors(program);
+        if !errors.is_empty() {
+            return Err(errors);
+        }
 
         // 1. Declarations
         for process in &program.processes {
@@ -63,6 +68,7 @@ impl Context {
                         (current, Kind::RegCurrent, *width),
                         (next, Kind::RegNext, *width),
                     ],
+                    Def::Mem { .. } => unreachable!("Context::new stops when there is a memory"),
                 };
                 if let Def::Const { name, width, value } = def {
                     if value.bits() > u64::from(*width) {
@@ -334,6 +340,38 @@ fn is_hierarchical_name(name: &str) -> bool {
         })
 }
 
+/// One "not implemented yet" error per `.mem`. A program that uses a memory without
+/// declaring one gets an error per load and store instead. Empty without memories.
+fn memory_errors(program: &Program) -> Vec<String> {
+    let declared: Vec<String> = program
+        .processes
+        .iter()
+        .flat_map(|p| &p.defs)
+        .filter_map(|def| match def {
+            Def::Mem { name, .. } => Some(format!(
+                "memory `{name}` (.mem): parsed but not implemented yet"
+            )),
+            _ => None,
+        })
+        .collect();
+    if !declared.is_empty() {
+        return declared;
+    }
+    program
+        .processes
+        .iter()
+        .flat_map(|p| &p.instructions)
+        .filter_map(|instr| match instr {
+            Instruction::Load { mem, .. } => Some(("load from", "LLD", mem)),
+            Instruction::Store { mem, .. } => Some(("store to", "LST", mem)),
+            _ => None,
+        })
+        .map(|(what, masm, mem)| {
+            format!("{what} memory `{mem}` ({masm}): parsed but not implemented yet")
+        })
+        .collect()
+}
+
 fn operands(instr: &Instruction) -> Vec<&String> {
     match instr {
         Instruction::Mov { rd, rs }
@@ -351,6 +389,9 @@ fn operands(instr: &Instruction) -> Vec<&String> {
             .chain(std::iter::once(default))
             .collect(),
         Instruction::Finish { cond, .. } => vec![cond],
+        Instruction::Load { .. } | Instruction::Store { .. } => {
+            unreachable!("Context::new stops when there is a memory")
+        }
     }
 }
 
@@ -363,6 +404,9 @@ fn destination(instr: &Instruction) -> Option<&str> {
         | Instruction::Slice { rd, .. }
         | Instruction::ParMux { rd, .. } => Some(rd),
         Instruction::Finish { .. } => None,
+        Instruction::Load { .. } | Instruction::Store { .. } => {
+            unreachable!("Context::new stops when there is a memory")
+        }
     }
 }
 
@@ -559,6 +603,7 @@ pub fn pp_declaration<'a>(def: &'a Def, _ctx: &Context) -> Doc<'a> {
                 .append(decl("wire", *width, next))
                 .append(format!("; // {name}: next value"))
         }
+        Def::Mem { .. } => unreachable!("Context::new stops when there is a memory"),
     }
 }
 
@@ -596,6 +641,9 @@ pub fn pp_instruction<'a>(instr: &'a Instruction, ctx: &Context) -> Doc<'a> {
         Instruction::Finish { order, cond } => RcDoc::text("always @(*) if (")
             .append(cond.as_str())
             .append(format!(") $finish; // ({order}) FINISH")),
+        Instruction::Load { .. } | Instruction::Store { .. } => {
+            unreachable!("Context::new stops when there is a memory")
+        }
     }
 }
 

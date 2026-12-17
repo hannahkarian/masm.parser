@@ -16,6 +16,8 @@ jobs:
         run: |
           for d in designs/*/; do
             name=$(basename "$d")
+            # designs/mem has no generated file yet: memories are parsed only
+            [ -f "$d${name}_generated.sv" ] || continue
             cargo run -- "$d$name.masm" "$d${name}_generated.sv"
           done
           git diff --exit-code designs/
